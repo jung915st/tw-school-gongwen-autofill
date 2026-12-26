@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>公文小幫手臺中版：我的設定</title>
+<style>
+  :root { color-scheme: light; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #f4f6f5; color: #1c2a21; font: 16px/1.65 "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 120px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 18px; margin: 0 0 12px; }
+  .sub { margin: 0 0 24px; color: #46564c; }
+  section { background: #fff; border: 1px solid #d5ddd8; border-radius: 10px; padding: 20px; margin: 0 0 16px; }
+  label.row { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
+  input[type=checkbox] { width: 18px; height: 18px; margin: 5px 0 0; flex: none; }
+  select, input[type=text] { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid #8fa398; border-radius: 6px; background: #fff; color: inherit; }
+  small { color: #46564c; display: block; font-size: 14px; }
+  .grp { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; margin: 0 0 8px; }
+  button { font: inherit; padding: 8px 16px; border: 1px solid #2f6f3e; border-radius: 6px; background: #fff; color: #2f6f3e; cursor: pointer; }
+  button.pri { background: #2f6f3e; color: #fff; font-weight: 700; }
+  :focus-visible { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+  footer { position: fixed; inset: auto 0 0 0; background: #fff; border-top: 1px solid #d5ddd8; }
+  footer div { max-width: 760px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
+  #msg { margin-right: auto; }
+  .credit { font-size: 14px; color: #46564c; }
+  @media (max-width: 560px) { .grp { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>公文小幫手臺中版</h1>
+  <p class="sub"><span id="ver"></span>　不填任何設定也能直接使用。</p>
+
+  <section>
+    <h2>存檔</h2>
+    <label for="save-folder-format">資料夾名稱</label>
+    <select id="save-folder-format">
+      <option value="docno_title">文號_精簡主旨（1150000457_研習實施計畫）</option>
+      <option value="date_title">發文日期_精簡主旨（1151215_研習實施計畫）</option>
+      <option value="date_subject">發文日期_完整主旨</option>
+      <option value="date_docno_title">發文日期_文號_精簡主旨</option>
+    </select>
+    <small>檔案存在「下載／公文／年月／」底下。</small>
+    <label class="row"><input type="checkbox" id="include-docno-main"><span>本文檔名加上發文日期</span></label>
+    <label class="row"><input type="checkbox" id="append-file-type"><span>附件檔名結尾標示格式，例如 (PDF)、(Excel)</span></label>
+  </section>
+
+  <section>
+    <h2>清單上的按鈕</h2>
+    <label class="row"><input type="checkbox" id="btn-show-save"><span>📥 存檔</span></label>
+    <label class="row"><input type="checkbox" id="btn-show-email"><span>✉ 轉寄</span></label>
+    <small>簽辦、歸檔、送校網還沒在臺中實測，這一版沒有開放。</small>
+  </section>
+
+  <section>
+    <h2>常用轉寄群組</h2>
+    <div id="groups"></div>
+    <button type="button" id="add-group">新增群組</button>
+    <small>只存在這台電腦。多個信箱用逗號分開，最多 10 組。</small>
+  </section>
+
+  <p class="credit">改作自 <a href="https://github.com/cagoooo/tw-school-gongwen-autofill" target="_blank" rel="noopener noreferrer">公文自動填入小幫手</a>（阿凱老師，桃園市龍潭區石門國民小學，MIT 授權）。</p>
+</main>
+<footer><div>
+  <span id="msg" role="status"></span>
+  <button type="button" id="open-odis">開啟公文系統</button>
+  <button type="button" id="save" class="pri">儲存</button>
+</div></footer>
+<script src="edition.js"></script>
+<script src="sign-templates.js"></script>
+<script src="options.js"></script>
+</body>
+</html>

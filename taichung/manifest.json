@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "公文自動填入小幫手（臺中市公文系統）",
+  "short_name": "公文小幫手臺中版",
+  "version": "0.1.0",
+  "description": "臺中市學校公文系統：一鍵存檔（本文＋附件自動命名）、轉寄 Email 草稿、加入 Google 日曆、複製無障礙 HTML、限辦提醒。全部在本機執行，不接外部 AI。",
+  "permissions": ["storage", "downloads"],
+  "host_permissions": ["https://odisedu.taichung.gov.tw/*"],
+  "background": { "service_worker": "background.js" },
+  "options_ui": { "page": "options.html", "open_in_tab": true },
+  "action": {
+    "default_title": "公文小幫手臺中版：我的設定",
+    "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" }
+  },
+  "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "content_scripts": [
+    {
+      "matches": ["https://odisedu.taichung.gov.tw/USER/*", "https://odisedu.taichung.gov.tw/LIB/*"],
+      "js": ["edition.js", "diag.js", "sign-templates.js", "odis.js"],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ]
+}

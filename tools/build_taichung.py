@@ -1,0 +1,131 @@
+"""產生臺中市版外掛：extension/（桃園原版，不改）＋ taichung/（臺中的設定）→ dist/taichung/
+
+用法：
+  python tools/build_taichung.py          # 產生 dist/taichung/
+  python tools/build_taichung.py --zip    # 另外打包 dist/gongwen-taichung-v版本.zip
+
+原版檔案保持不動，之後合併阿凱老師的更新才不會衝突。
+臺中要改的字句都列在 PATCHES，並檢查出現次數；原版改寫後對不上就中止，不會默默做出半套的外掛。
+"""
+import argparse
+import json
+import re
+import shutil
+import sys
+import zipfile
+from pathlib import Path
+
+if hasattr(sys.stdout, 'reconfigure'):
+    sys.stdout.reconfigure(encoding='utf-8')
+
+ROOT = Path(__file__).resolve().parent.parent
+SRC = ROOT / 'extension'
+TC = ROOT / 'taichung'
+OUT = ROOT / 'dist' / 'taichung'
+FILES = ['background.js', 'diag.js', 'odis.js', 'parser.js', 'sign-templates.js']
+OWN = ['manifest.json', 'edition.js', 'options.html', 'options.js']  # 臺中自己的檔案，整份取代
+DIRS = ['icons', 'vendor']
+ODIS = 'https://odisedu.taichung.gov.tw/'
+
+# 檔案 → [(原文, 換成, 應出現次數)]
+PATCHES = {
+    'background.js': [
+        ("const ODIS_URL = 'https://odis.tycg.gov.tw/';", f"const ODIS_URL = '{ODIS}';", 1),
+    ],
+    'sign-templates.js': [
+        # 還沒實測的按鈕鎖住：舊設定或匯入的設定檔也打不開
+        ("        if (typeof u[k] === 'boolean') out[k] = u[k];\n      }\n    }\n    return out;",
+         "        if (typeof u[k] === 'boolean') out[k] = u[k];\n      }\n    }\n    for (const k of E.lockedButtons || []) out[k] = false;\n    return out;", 1),
+    ],
+    'odis.js': [
+        # 臺中的主辦清單第 2 格是「公文性質」，不是機關；改看「來文機關」欄，沒有這欄的分頁照原版往下找
+        ("    const agencyText = popCells[1] ? cleanCellText(popCells[1]) : '';\n",
+         "    const srcCol = colIndex(tr, /^來文機關$/);\n    const agencyText = srcCol >= 0 && tr.cells[srcCol] ? cleanCellText(tr.cells[srcCol]) : '';\n", 1),
+        ("      if (mainTab) addSignButton(doc, wrap, tr, false);\n      if (reviewTab) addSignButton(doc, wrap, tr, true);\n      if (commitList) addArchiveButton(doc, wrap, tr);\n",
+         "      const locked = (globalThis.GW_EDITION && GW_EDITION.lockedButtons) || [];\n"
+         "      if (mainTab && !locked.includes('sign')) addSignButton(doc, wrap, tr, false);\n"
+         "      if (reviewTab && !locked.includes('sign')) addSignButton(doc, wrap, tr, true);\n"
+         "      if (commitList && !locked.includes('archive')) addArchiveButton(doc, wrap, tr);\n", 1),
+        ('        <span class="gw-og-chip">📤 送校網（免下載發公告）</span>\n', '', 1),
+        ('        <span class="gw-og-chip">✍ 簽辦（一鍵填便簽）</span>\n        <span class="gw-og-chip">🗄 歸檔（決行存查一鍵送出）</span>\n',
+         '        <span class="gw-og-chip">✉ 轉寄（Email 草稿、日曆、無障礙 HTML）</span>\n', 1),
+        ("hidden ? '📤 顯示送校網' : '🙈 隱藏'", "hidden ? '📥 顯示按鈕' : '🙈 隱藏'", 1),
+        ('「送校網／存檔」', '「存檔／轉寄」', 2),
+        ('近期亮點：決行「🗄 批次歸檔」支援一鍵展開最大筆數與續批提示（並修正憑證簽章中提前關窗）、存檔資料夾自選日期在前、窄螢幕「▤ 精簡模式」、純本機「✉ 轉寄 Email」。',
+         '臺中版目前提供存檔、轉寄、日曆、無障礙 HTML 與限辦提醒。', 1),
+        ('<a class="gw-og-btn" href="https://cagoooo.github.io/Akai/wish/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">💬 回饋／許願</a>\n        ', '', 1),
+        ('a@school.tyc.edu.tw, b@school.tyc.edu.tw', 'a@school.tc.edu.tw, b@school.tc.edu.tw', 1),
+    ],
+}
+
+
+class BuildError(Exception):
+    pass
+
+
+def patch(name: str, text: str) -> str:
+    for old, new, count in PATCHES.get(name, []):
+        found = text.count(old)
+        if found != count:
+            raise BuildError(f'{name}：預期 {count} 處、實際 {found} 處 → {old[:60]!r}\n原版可能改寫過，請更新 PATCHES')
+        text = text.replace(old, new)
+    return text
+
+
+def check(out: Path):
+    """確認沒有缺檔，也沒有留下其他縣市的公文系統網域或多餘權限。"""
+    m = json.loads((out / 'manifest.json').read_text(encoding='utf-8'))
+    need = [m['background']['service_worker'], m['options_ui']['page']]
+    for cs in m['content_scripts']:
+        need += cs['js']
+    for args in re.findall(r'importScripts\(([^)]*)\)', (out / 'background.js').read_text(encoding='utf-8')):
+        need += re.findall(r"'([^']+)'", args)
+    need += re.findall(r'<script src="([^"]+)"', (out / 'options.html').read_text(encoding='utf-8'))
+    missing = sorted({f for f in need if not (out / f).exists()})
+    if missing:
+        raise BuildError('缺檔：' + '、'.join(missing))
+    if m['permissions'] != ['storage', 'downloads'] or m['host_permissions'] != [ODIS + '*']:
+        raise BuildError('權限和預期不同，請確認後再更新這個檢查')
+    for f in ('manifest.json', 'edition.js', 'odis.js', 'options.js', 'options.html'):
+        t = (out / f).read_text(encoding='utf-8')
+        if re.search(r"https://(?:odis|edms)\.tycg\.gov\.tw", t):
+            raise BuildError(f'{f} 還有桃園公文系統網址')
+    return m['version']
+
+
+def build(out: Path = OUT) -> str:
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    for name in FILES:
+        text = (SRC / name).read_bytes().decode('utf-8').replace('\r\n', '\n')
+        (out / name).write_bytes(patch(name, text).encode('utf-8'))
+    for d in DIRS:
+        shutil.copytree(SRC / d, out / d)
+    for name in OWN:
+        shutil.copy(TC / name, out / name)
+    shutil.copy(ROOT / 'LICENSE', out / 'LICENSE')
+    return check(out)
+
+
+def main():
+    ap = argparse.ArgumentParser(description='產生臺中市版外掛')
+    ap.add_argument('--zip', action='store_true')
+    a = ap.parse_args()
+    try:
+        ver = build()
+    except BuildError as e:
+        print(f'✗ {e}')
+        sys.exit(1)
+    print(f'✓ 臺中版 v{ver} → {OUT.relative_to(ROOT).as_posix()}')
+    if a.zip:
+        z = OUT.parent / f'gongwen-taichung-v{ver}.zip'
+        with zipfile.ZipFile(z, 'w', zipfile.ZIP_DEFLATED) as f:
+            for p in sorted(OUT.rglob('*')):
+                if p.is_file():
+                    f.write(p, Path('gongwen-taichung') / p.relative_to(OUT))
+        print(f'✓ {z.relative_to(ROOT).as_posix()}')
+
+
+if __name__ == '__main__':
+    main()
