@@ -1,7 +1,8 @@
 /*
  * 版本設定（臺中市學校版）。
- * 第一階段只開放「讀取」類功能：存檔、轉寄、日曆、複製無障礙 HTML、限辦提醒、複製清單。
- * 簽辦、歸檔要等公文製作視窗在臺中實測過才開放；送校網要等對接臺中的校網表單。
+ * 開放：存檔、轉寄、日曆、複製無障礙 HTML、限辦提醒、複製清單，以及主辦公文的「簽辦」。
+ * 簽辦只把檔號、決行層級、擬辦內容填進便簽，儲存與傳送一律由承辦人自己按。
+ * 受會意見、歸檔還沒在臺中實測；送校網要等對接臺中的校網表單。
  */
 (function (root) {
   'use strict';
@@ -15,7 +16,7 @@
     label: '臺中市學校版',
     odisUrl: 'https://odisedu.taichung.gov.tw/',
     // 還沒在臺中實測的功能：不顯示按鈕，設定頁也不能打開
-    lockedButtons: ['post', 'sign', 'archive'],
+    lockedButtons: ['post', 'review', 'archive'],
     convertHost: 'tw.edu.tc.gw_convert',
     defaultCreateUrl: '',
     openOptionsOnInstall: false,
@@ -27,7 +28,7 @@
       createUrl: '',
       classes: [],
       templates: TEMPLATES,
-      uiButtons: { post: false, save: true, email: true, sign: false, archive: false },
+      uiButtons: { post: false, save: true, email: true, sign: true, archive: false },
     },
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

@@ -15,8 +15,13 @@
   section { background: #fff; border: 1px solid #d5ddd8; border-radius: 10px; padding: 20px; margin: 0 0 16px; }
   label.row { display: flex; gap: 10px; align-items: flex-start; margin: 10px 0; }
   input[type=checkbox] { width: 18px; height: 18px; margin: 5px 0 0; flex: none; }
-  select, input[type=text] { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid #8fa398; border-radius: 6px; background: #fff; color: inherit; }
+  select, textarea, input[type=text] { font: inherit; width: 100%; padding: 8px 10px; border: 1px solid #8fa398; border-radius: 6px; background: #fff; color: inherit; }
   small { color: #46564c; display: block; font-size: 14px; }
+  .cls-row { display: grid; grid-template-columns: 140px 1fr 110px auto; gap: 8px; margin: 0 0 8px; }
+  .tpl-row { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin: 0 0 12px; }
+  .tpl-row textarea { grid-column: 1 / -1; }
+  h3 { font-size: 16px; margin: 20px 0 8px; }
+  .bad { border-color: #b42318 !important; }
   .grp { display: grid; grid-template-columns: 160px 1fr auto; gap: 8px; margin: 0 0 8px; }
   button { font: inherit; padding: 8px 16px; border: 1px solid #2f6f3e; border-radius: 6px; background: #fff; color: #2f6f3e; cursor: pointer; }
   button.pri { background: #2f6f3e; color: #fff; font-weight: 700; }
@@ -25,13 +30,13 @@
   footer div { max-width: 760px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
   #msg { margin-right: auto; }
   .credit { font-size: 14px; color: #46564c; }
-  @media (max-width: 560px) { .grp { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .grp, .cls-row, .tpl-row { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <main>
   <h1>公文小幫手臺中版</h1>
-  <p class="sub"><span id="ver"></span>　不填任何設定也能直接使用。</p>
+  <p class="sub"><span id="ver"></span>　存檔、轉寄不用設定；簽辦要先填檔號。</p>
 
   <section>
     <h2>存檔</h2>
@@ -48,10 +53,23 @@
   </section>
 
   <section>
+    <h2>簽辦</h2>
+    <small>按「✍ 簽辦」選範本，會把檔號、決行層級、擬辦內容填進便簽。不會儲存或傳送，檢查後自己按。</small>
+    <h3>常用檔號</h3>
+    <div id="classes"></div>
+    <button type="button" id="add-class">新增檔號</button>
+    <small>分類號、案次號照自己以前辦過的公文填，01 和 1 不一樣。也可以在公文製作的「檔號設定」視窗點好分類號，按「存進我的設定」。</small>
+    <h3>擬辦範本</h3>
+    <div id="templates"></div>
+    <button type="button" id="add-template">新增範本</button>
+  </section>
+
+  <section>
     <h2>清單上的按鈕</h2>
     <label class="row"><input type="checkbox" id="btn-show-save"><span>📥 存檔</span></label>
+    <label class="row"><input type="checkbox" id="btn-show-sign"><span>✍ 簽辦</span></label>
     <label class="row"><input type="checkbox" id="btn-show-email"><span>✉ 轉寄</span></label>
-    <small>簽辦、歸檔、送校網還沒在臺中實測，這一版沒有開放。</small>
+    <small>受會意見、歸檔、送校網還沒在臺中實測，這一版沒有開放。</small>
   </section>
 
   <section>

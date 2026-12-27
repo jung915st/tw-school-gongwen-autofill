@@ -4,7 +4,49 @@
   const $ = (id) => document.getElementById(id);
   const MAX_GROUPS = 10;
   const FORMATS = ['docno_title', 'date_title', 'date_subject', 'date_docno_title'];
+  const LEVELS = ['第一層決行', '第二層決行', '第三層決行'];
   let cfg = {};
+
+  function input(value, label, placeholder = label) {
+    const i = document.createElement('input');
+    i.type = 'text'; i.value = value || ''; i.placeholder = placeholder; i.setAttribute('aria-label', label);
+    return i;
+  }
+  function delButton(row, label) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = '刪除'; b.setAttribute('aria-label', label);
+    b.addEventListener('click', () => row.remove());
+    return b;
+  }
+  function addClass(c = {}) {
+    const row = document.createElement('div');
+    row.className = 'cls-row';
+    row.append(input(c.cls, '分類號'), input(c.name, '名稱', '名稱，例如 綜合業務'), input(c.caseNo || '01', '案次號'), delButton(row, '刪除這個檔號'));
+    $('classes').append(row);
+  }
+  function addTemplate(t = {}) {
+    const row = document.createElement('div');
+    row.className = 'tpl-row';
+    row.original = t; // 這一頁沒顯示的欄位（例如匯入的會辦單位）原樣留著
+    const level = document.createElement('select');
+    level.setAttribute('aria-label', '決行層級');
+    for (const v of LEVELS) level.add(new Option(v, v));
+    level.value = LEVELS.includes(t.level) ? t.level : LEVELS[1];
+    const text = document.createElement('textarea');
+    text.rows = 2; text.value = t.text || ''; text.placeholder = '擬辦內容'; text.setAttribute('aria-label', '擬辦內容');
+    row.append(input(t.label, '按鈕名稱'), level, delButton(row, '刪除這個範本'), text);
+    $('templates').append(row);
+  }
+  // 從公文製作視窗帶過來的「要改哪一格」
+  function showFix(fix) {
+    if (!fix || Date.now() - fix.ts > 60000) return;
+    chrome.storage.local.remove('gwFix');
+    $('msg').textContent = fix.msg || '';
+    if (fix.field !== 'cls') return;
+    if (!$('classes').children.length) addClass();
+    const i = $('classes').querySelector('input');
+    i.classList.add('bad'); i.focus();
+  }
 
   function addGroup(g = { name: '', to: '' }) {
     if ($('groups').children.length >= MAX_GROUPS) { $('msg').textContent = `最多 ${MAX_GROUPS} 組`; return; }
@@ -26,12 +68,16 @@
     $('save-folder-format').value = FORMATS.includes(cfg.saveFolderFormat) ? cfg.saveFolderFormat : FORMATS[0];
     $('include-docno-main').checked = !!cfg.includeDocNoInMain;
     $('append-file-type').checked = !!cfg.appendFileType;
-    for (const k of ['save', 'email']) {
+    for (const k of ['save', 'sign', 'email']) {
       const v = cfg.uiButtons && cfg.uiButtons[k];
       $('btn-show-' + k).checked = typeof v === 'boolean' ? v : ui[k] !== false;
     }
     $('groups').replaceChildren();
     for (const g of cfg.emailGroups || []) addGroup(g);
+    $('classes').replaceChildren();
+    for (const c of cfg.classes || []) addClass(c);
+    $('templates').replaceChildren();
+    for (const t of (cfg.templates && cfg.templates.length ? cfg.templates : globalThis.GW_SUGGESTED_TEMPLATES)) addTemplate(t);
   }
 
   async function save() {
@@ -40,13 +86,27 @@
       return { name: name.value.trim(), to: to.value.trim() };
     });
     if (rows.some((g) => !g.name !== !g.to)) { $('msg').textContent = '群組名稱和信箱都要填，才能儲存'; return; }
+    const classes = [...$('classes').children].map((r) => {
+      const [cls, name, caseNo] = [...r.querySelectorAll('input')].map((i) => i.value.trim());
+      return { cls, name, caseNo: caseNo || '01' };
+    }).filter((c) => c.cls || c.name);
+    if (classes.some((c) => !/^\d{1,6}$/.test(c.cls))) { $('msg').textContent = '分類號要填 1 到 6 位數字，才能儲存'; return; }
+    const templates = [...$('templates').children].map((r) => ({
+      ...r.original,
+      label: r.querySelector('input').value.trim(),
+      text: r.querySelector('textarea').value.trimEnd(),
+      level: r.querySelector('select').value,
+    })).filter((t) => t.label || t.text);
+    if (templates.some((t) => !t.label || !t.text)) { $('msg').textContent = '範本的按鈕名稱和擬辦內容都要填，才能儲存'; return; }
     cfg = {
       ...cfg,
       saveFolderFormat: $('save-folder-format').value,
       includeDocNoInMain: $('include-docno-main').checked,
       appendFileType: $('append-file-type').checked,
-      uiButtons: { ...cfg.uiButtons, save: $('btn-show-save').checked, email: $('btn-show-email').checked },
+      uiButtons: { ...cfg.uiButtons, save: $('btn-show-save').checked, sign: $('btn-show-sign').checked, email: $('btn-show-email').checked },
       emailGroups: globalThis.GW_NORM_EMAIL_GROUPS(rows),
+      classes,
+      templates,
     };
     try {
       await chrome.storage.local.set({ gwConfig: cfg });
@@ -58,7 +118,19 @@
 
   $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
   $('add-group').addEventListener('click', () => addGroup());
+  $('add-class').addEventListener('click', () => addClass());
+  $('add-template').addEventListener('click', () => addTemplate());
   $('save').addEventListener('click', save);
   $('open-odis').addEventListener('click', () => chrome.tabs.create({ url: globalThis.GW_EDITION.odisUrl }));
-  chrome.storage.local.get('gwConfig').then((r) => { cfg = (r && r.gwConfig) || {}; render(); });
+  chrome.storage.local.get('gwConfig').then((r) => { cfg = (r && r.gwConfig) || {}; render(); return chrome.storage.local.get('gwFix'); }).then((r) => showFix(r && r.gwFix));
+  // 設定頁已經開著時，從公文製作視窗存進檔號或要求修改，也要跟著更新
+  chrome.storage.onChanged.addListener((ch, area) => {
+    if (area !== 'local') return;
+    if (ch.gwConfig && ch.gwConfig.newValue && JSON.stringify(ch.gwConfig.newValue) !== JSON.stringify(cfg)) {
+      const known = new Set([...$('classes').children].map((r) => r.querySelector('input').value.trim()));
+      cfg = { ...cfg, ...ch.gwConfig.newValue };
+      for (const c of cfg.classes || []) if (!known.has(c.cls)) addClass(c); // 只補新檔號，不蓋掉正在編輯的內容
+    }
+    if (ch.gwFix && ch.gwFix.newValue) showFix(ch.gwFix.newValue);
+  });
 })();

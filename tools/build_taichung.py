@@ -22,15 +22,40 @@ ROOT = Path(__file__).resolve().parent.parent
 SRC = ROOT / 'extension'
 TC = ROOT / 'taichung'
 OUT = ROOT / 'dist' / 'taichung'
-FILES = ['background.js', 'diag.js', 'odis.js', 'parser.js', 'sign-templates.js']
+FILES = ['background.js', 'diag.js', 'edms-main.js', 'edms.js', 'odis.js', 'parser.js', 'sign-templates.js']
 OWN = ['manifest.json', 'edition.js', 'options.html', 'options.js']  # 臺中自己的檔案，整份取代
 DIRS = ['icons', 'vendor']
 ODIS = 'https://odisedu.taichung.gov.tw/'
+EDMS = 'https://edmsedu.taichung.gov.tw/'  # 公文製作視窗
 
 # 檔案 → [(原文, 換成, 應出現次數)]
 PATCHES = {
     'background.js': [
         ("const ODIS_URL = 'https://odis.tycg.gov.tw/';", f"const ODIS_URL = '{ODIS}';", 1),
+        (r'edms\.tycg\.gov\.tw', r'edmsedu\.taichung\.gov\.tw', 3),
+    ],
+    # 簽辦只填便簽：頁面世界這一層也擋掉傳送與歸檔，就算收到要求也不會執行
+    'edms-main.js': [
+        ('edms.tycg.gov.tw/DocEditorHome', 'edmsedu.taichung.gov.tw/DocEditorHome', 1),
+        ('const job = ev.data.job || {};', 'const job = { ...ev.data.job, autoSend: false, sendOnly: false };', 1),
+        ('      await archive();\n', "      throw new Error('臺中版還沒有開放歸檔');\n", 1),
+    ],
+    'edms.js': [
+        ('edms.tycg.gov.tw/DocEditorHome', 'edmsedu.taichung.gov.tw/DocEditorHome', 1),
+        ('          <label class="note"><input type="checkbox" class="auto"> <span class="auto-label">填好後自動傳送（陳核／會辦／核稿，系統會先儲存）</span></label>\n',
+         '          <p class="note">只填便簽，不會儲存或傳送。檢查後請自己按「儲存」「傳送」。</p>\n', 1),
+        ("const autoSend = $('.auto').checked;", 'const autoSend = false;', 1),
+        ('    if (running) return;\n    running = true;\n',
+         '    if (running) return;\n    running = true;\n    job = { ...job, autoSend: false, sendOnly: false };\n', 1),
+        # 決行公文的一鍵歸檔不顯示、也不執行
+        ('modeArchive.hidden = !isArchiveMode;', 'modeArchive.hidden = true;', 1),
+        ('    if (archiving) return;\n    cancelCloseEditor();\n',
+         "    if (globalThis.GW_EDITION.lockedButtons.includes('archive')) return;\n    if (archiving) return;\n    cancelCloseEditor();\n", 1),
+        # 臺中版的問題不要送到原作者的許願頁
+        ("  const WISH_ACTION = { label: '💬 回報／許願', onClick: () => window.open('https://cagoooo.github.io/Akai/wish/', '_blank', 'noopener,noreferrer') };\n", '', 1),
+        ('      WISH_ACTION,\n', '', 1),
+        (', WISH_ACTION]', ']', 1),
+        ('a@school.tyc.edu.tw, b@school.tyc.edu.tw', 'a@school.tc.edu.tw, b@school.tc.edu.tw', 1),
     ],
     'sign-templates.js': [
         # 還沒實測的按鈕鎖住：舊設定或匯入的設定檔也打不開
@@ -38,21 +63,26 @@ PATCHES = {
          "        if (typeof u[k] === 'boolean') out[k] = u[k];\n      }\n    }\n    for (const k of E.lockedButtons || []) out[k] = false;\n    return out;", 1),
     ],
     'odis.js': [
+        ('（odis.tycg.gov.tw）', '（odisedu.taichung.gov.tw）', 1),
         # 臺中的主辦清單第 2 格是「公文性質」，不是機關；改看「來文機關」欄，沒有這欄的分頁照原版往下找
         ("    const agencyText = popCells[1] ? cleanCellText(popCells[1]) : '';\n",
          "    const srcCol = colIndex(tr, /^來文機關$/);\n    const agencyText = srcCol >= 0 && tr.cells[srcCol] ? cleanCellText(tr.cells[srcCol]) : '';\n", 1),
         ("      if (mainTab) addSignButton(doc, wrap, tr, false);\n      if (reviewTab) addSignButton(doc, wrap, tr, true);\n      if (commitList) addArchiveButton(doc, wrap, tr);\n",
          "      const locked = (globalThis.GW_EDITION && GW_EDITION.lockedButtons) || [];\n"
          "      if (mainTab && !locked.includes('sign')) addSignButton(doc, wrap, tr, false);\n"
-         "      if (reviewTab && !locked.includes('sign')) addSignButton(doc, wrap, tr, true);\n"
+         "      if (reviewTab && !locked.includes('review')) addSignButton(doc, wrap, tr, true);\n"
          "      if (commitList && !locked.includes('archive')) addArchiveButton(doc, wrap, tr);\n", 1),
         ('        <span class="gw-og-chip">📤 送校網（免下載發公告）</span>\n', '', 1),
+        # 簽辦選單拿掉「自動傳送」勾選；沒有這個勾選框，交給公文製作視窗的一定是不傳送
+        ("      <label class=\"gw-sm-auto\"><input type=\"checkbox\" name=\"gw-auto\" ${isReview ? '' : 'checked'}> 填好後自動傳送（陳核／會辦／核稿${globalThis.GW_ALLOW_DECISION_SEND ? '／決行' : ''}）</label>\n",
+         '      <p class="gw-sm-auto">只填便簽，不會自動傳送</p>\n', 1),
+        ("await chrome.storage.local.set({ ...(isReview ? {} : { signAutoSend: autoSend }), pendingSign:", 'await chrome.storage.local.set({ pendingSign:', 1),
         ('        <span class="gw-og-chip">✍ 簽辦（一鍵填便簽）</span>\n        <span class="gw-og-chip">🗄 歸檔（決行存查一鍵送出）</span>\n',
-         '        <span class="gw-og-chip">✉ 轉寄（Email 草稿、日曆、無障礙 HTML）</span>\n', 1),
+         '        <span class="gw-og-chip">✍ 簽辦（填便簽，不自動傳送）</span>\n        <span class="gw-og-chip">✉ 轉寄（Email 草稿、日曆、無障礙 HTML）</span>\n', 1),
         ("hidden ? '📤 顯示送校網' : '🙈 隱藏'", "hidden ? '📥 顯示按鈕' : '🙈 隱藏'", 1),
-        ('「送校網／存檔」', '「存檔／轉寄」', 2),
+        ('「送校網／存檔」', '「存檔／轉寄／簽辦」', 2),
         ('近期亮點：決行「🗄 批次歸檔」支援一鍵展開最大筆數與續批提示（並修正憑證簽章中提前關窗）、存檔資料夾自選日期在前、窄螢幕「▤ 精簡模式」、純本機「✉ 轉寄 Email」。',
-         '臺中版目前提供存檔、轉寄、日曆、無障礙 HTML 與限辦提醒。', 1),
+         '臺中版目前提供存檔、簽辦（填便簽，不自動傳送）、轉寄、日曆、無障礙 HTML 與限辦提醒。', 1),
         ('<a class="gw-og-btn" href="https://cagoooo.github.io/Akai/wish/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">💬 回饋／許願</a>\n        ', '', 1),
         ('a@school.tyc.edu.tw, b@school.tyc.edu.tw', 'a@school.tc.edu.tw, b@school.tc.edu.tw', 1),
     ],
@@ -86,9 +116,12 @@ def check(out: Path):
         raise BuildError('缺檔：' + '、'.join(missing))
     if m['permissions'] != ['storage', 'downloads'] or m['host_permissions'] != [ODIS + '*']:
         raise BuildError('權限和預期不同，請確認後再更新這個檢查')
-    for f in ('manifest.json', 'edition.js', 'odis.js', 'options.js', 'options.html'):
+    sites = {u for cs in m['content_scripts'] for u in cs['matches']}
+    if any(not u.startswith((ODIS, EDMS)) for u in sites):
+        raise BuildError('content_scripts 有臺中公文系統以外的網站')
+    for f in ('manifest.json', 'edition.js', 'background.js', 'edms.js', 'edms-main.js', 'odis.js', 'options.js', 'options.html'):
         t = (out / f).read_text(encoding='utf-8')
-        if re.search(r"https://(?:odis|edms)\.tycg\.gov\.tw", t):
+        if re.search(r"(?:odis|edms)\\?\.tycg\\?\.gov", t):
             raise BuildError(f'{f} 還有桃園公文系統網址')
     return m['version']
 
