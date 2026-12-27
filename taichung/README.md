@@ -20,7 +20,7 @@
 
 ## 安裝（Edge 或 Chrome）
 
-1. 到 [Releases](https://github.com/jung915st/tw-school-gongwen-autofill/releases) 下載 `gongwen-taichung-v版本.zip` 並解壓縮，資料夾放在固定位置，之後不要刪。
+1. [下載 v0.2.0 安裝檔](https://github.com/jung915st/tw-school-gongwen-autofill/raw/taichung/taichung/download/gongwen-taichung-v0.2.0.zip)並解壓縮，資料夾放在固定位置，之後不要刪。
 2. Edge 開 `edge://extensions`，Chrome 開 `chrome://extensions`。
 3. 打開「開發人員模式」，按「載入解壓縮」（Chrome 是「載入未封裝項目」），選 `gongwen-taichung` 資料夾。
 4. 重新整理公文系統，公文文號下面會出現「📥 存檔」「✉ 轉寄」。
@@ -44,7 +44,7 @@
 
 ```bash
 npm ci
-python tools/build_taichung.py --zip   # 產生 dist/taichung/ 與安裝檔
+python tools/build_taichung.py --zip   # 產生 dist/taichung/ 與安裝檔；發布時把 zip 放進 taichung/download/ 並更新上面的下載連結
 node test/taichung-build.js            # 臺中版測試
 python test/run-all.py                 # 全部測試
 ```
