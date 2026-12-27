@@ -19,12 +19,14 @@
 
 | 資源 | 連結 |
 |---|---|
+| 🌐 **官方介紹頁（功能＋常見問答）** | https://cagoooo.github.io/tw-school-gongwen-autofill/ |
 | 🛒 **Chrome 線上應用程式商店**（桃園各校開箱即用） | https://chromewebstore.google.com/detail/mgngigfchifffeiajgekeeadcoglcfbe |
+| 🧪 **免安裝線上互動練習場**（點開網頁就能先練手感） | https://cagoooo.github.io/tw-school-gongwen-autofill/simulator/ |
 | 🎬 **第一集：5 步驟完整使用教學（YouTube）** | https://youtu.be/HjLUcOu5ylQ |
 | 🎬 **第二集：六個更省時的新功能（YouTube）** | https://youtu.be/OOhAHfDaQBc |
-| 🧪 **免安裝線上互動練習場**（先在模擬環境練手感） | 專案內 `docs/simulator/index.html`（直接用瀏覽器開啟） |
 | 🗺️ **外縣市公文系統改造實戰手冊** | [docs/ADAPTATION-GUIDE.md](docs/ADAPTATION-GUIDE.md) |
-| 💬 **問題回報與功能許願池** | [GitHub Issues](https://github.com/cagoooo/tw-school-gongwen-autofill/issues) ｜ [阿凱老師許願池](https://cagoooo.github.io/Akai/wish/) |
+| 📖 **阿凱老師教育工具集介紹頁與長文（#156）** | [工具介紹頁](https://cagoooo.github.io/Akai/tool/156/) ｜ [完整教學長文](https://cagoooo.github.io/Akai/blog/gongwen-autofill-156-tw-school-open-source/) |
+| 💬 **問題回報與縣市交流** | [GitHub Issues](https://github.com/cagoooo/tw-school-gongwen-autofill/issues) ｜ [GitHub Discussions](https://github.com/cagoooo/tw-school-gongwen-autofill/discussions) ｜ [阿凱老師許願池](https://cagoooo.github.io/Akai/wish/) |
 
 ---
 
@@ -45,7 +47,7 @@
 ### 1. 主辦公文一鍵簽辦・受會／會核快速會辦（組長＋六處室主任全支援）
 - **一鍵角色範例**：內建 **5 位組長**（資訊、教學、生教、事務、輔導）與 **6 位處室主任**（教務、學務、總務、輔導、人事、會計）去識別化設定範例，也可匯出／匯入 `.json` 設定檔讓校內同事一鍵套用。
 - **純本機關鍵字推薦範本**：依公文主旨關鍵字自動標出最可能用到的擬辦範本。
-- **公文編輯器自動填入**：自動新增便簽、設定檔號與案次號（遇 `306 分類號未立案` 立即停下，不重複存檔，並提示可能的案次號 `01`／`1` 寫法與一鍵存入設定）、選決行層級、寫入擬辦與 `{活動}` `{時間}` `{今日}` `{民國年}` 變數、設定平行會辦。
+- **公文編輯器自動填入**：自動新增便簽、設定檔號與案次號（遇 `306 分類號未立案` 立即停下，不重複存檔，並提示可能的案次號 `01`／`1` 寫法與一鍵存入設定）、選決行層級、寫入擬辦與 `{活動}` `{時間}` `{今日}` `{民國年}` 變數、設定平行會辦；便簽已經寫了不一樣的內容時會先問要不要換掉，按「取消」就不改也不送。
 - **處室主任流程支援**：受會／會核分頁提供紫色 `✍ 會辦` 快速意見選單；`核稿` 預設支援自動傳送、`決行` 採選配開關（預設關閉）、`退回` 永遠禁止自動送出。
 - **會辦／核稿意見可以自己設定**：設定頁「我的會辦／核稿意見」分會辦、核稿兩組，可改、可刪、可加；啟用後紫色選單只顯示這一區，不和擬辦範本混在一起；套用處室主任範例時意見也放這裡，不會換掉擬辦範本，沒設定過的老師維持原本選單，自動傳送一樣預設不勾。
 
@@ -107,6 +109,7 @@ flowchart LR
 | 縣市 | 版本 | 維護者 |
 |---|---|---|
 | 桃園市 | 本專案 | 阿凱老師 |
+| 新北市 | [新北版・公務雲 SPEED 簽辦、會辦與 RPage 校網（ntpc-gongwen-autofill）](https://github.com/waibaba-fifi/ntpc-gongwen-autofill) | [@waibaba-fifi](https://github.com/waibaba-fifi) |
 | 高雄市 | [高雄版（feat/kaohsiung）](https://github.com/sj115566/tw-school-gongwen-autofill/tree/feat/kaohsiung) | [@sj115566](https://github.com/sj115566) |
 | 臺南市 | [臺南版・SPEED30 簽辦與批次歸檔（tn-school-gongwen-autofill）](https://github.com/imshikar/tn-school-gongwen-autofill) | [@imshikar](https://github.com/imshikar) |
 | 臺南市 | [臺南版・公文與教育公告送校網（tainan）](https://github.com/IceGGininder/tw-school-gongwen-autofill/tree/tainan) | [@IceGGininder](https://github.com/IceGGininder) |
@@ -151,7 +154,7 @@ git clone https://github.com/cagoooo/tw-school-gongwen-autofill.git
 
 ## 🛠️ 本地開發與自動化測試
 
-前置需求：Node.js 24（或 20.19+、22.13+）、Python 3.10+（選用 Playwright 跑真實 Chromium 驗證）。
+前置需求：Node.js 24（或 22.13+）、Python 3.10+（選用 Playwright 跑真實 Chromium 驗證）。
 
 ```bash
 # 安裝開發與測試相依套件
@@ -179,6 +182,31 @@ node test/a11y-axe.js path/to/某公文_print.pdf path/to/某公文_ATTACH1.pdf
 - 改好自己縣市的版本想放上連結，或分享貴縣市系統的 DOM 結構 → 歡迎開 [新縣市適配討論 Issue](https://github.com/cagoooo/tw-school-gongwen-autofill/issues/new?template=new-county-adaptation.yml)
 - 遇到公文解析異常或欄位沒對上 → 歡迎填寫 [問題回報單](https://github.com/cagoooo/tw-school-gongwen-autofill/issues/new?template=bug-report.yml)（**提醒：上傳截圖或範例文字前請務必遮罩所有老師、長官與學生個資**）
 - 貢獻指南請見 [CONTRIBUTING.md](CONTRIBUTING.md)
+
+---
+
+## 💬 常見問題（FAQ）
+
+**Q：公文自動填入小幫手免費嗎？哪些學校可以直接安裝？**
+A：完全免費且採 MIT 開源授權。Chrome 線上應用程式商店版本針對桃園市公文整合資訊系統（ODIS／EDMS）以及桃園各校 XOOPS、NSS（New SiteServer）雙校網實測調校，桃園市各級學校行政組長、六處室主任與幹事安裝後就能直接設定使用。
+
+**Q：外掛會把公文傳給外部 AI 或雲端伺服器嗎？會不會讀取自然人憑證 PIN 碼？**
+A：不會。所有 PDF 解析、關鍵字範本推薦、無障礙 HTML 轉換與個人設定 100% 在自己的 Chrome 本機執行，不呼叫外部 AI，也不上傳至第三方伺服器；擴充功能永遠不讀取、不儲存、不代填任何自然人憑證 PIN 碼或登入密碼。
+
+**Q：按「送校網」會不會不小心把內部公文直接公開發布？**
+A：絕不會自動按儲存或發布。「送校網」只會填好符合 WCAG 2.2 無障礙格式的公告草稿、自動辨識附件 PDF 標題並提醒過期活動（榮譽榜永不自動勾選），發布前由承辦人親自核對確認。
+
+**Q：桃園以外的縣市（如高雄、臺南、新北、臺中、臺北）怎麼使用？**
+A：各縣市公文系統網址與表單結構不同，不能直接安裝桃園版；請先查看上方「各縣市版本」（目前已有新北版、高雄版與兩套臺南版由在地夥伴維護）。尚未有版本的縣市可 Fork 本專案，沿用超過 60% 全台通用的 PDF 解析與無障礙轉檔核心，照 `docs/ADAPTATION-GUIDE.md` 對接貴縣市系統。
+
+**Q：校網不是 XOOPS 或 NSS，也能用無障礙轉檔嗎？**
+A：可以。使用面板內的「`</>` 複製無障礙 HTML」或「📋 複製內文」，即可把解析完成的無障礙格式直接貼到任意校網編輯器。
+
+**Q：怎麼推給同校其他處室的同事一起用？會不會連我的轉寄信箱也匯出？**
+A：設定頁內建 5 位組長與 6 位處室主任一鍵範例，也支援匯出／匯入 `.json` 設定檔；匯出時預設自動去除個人轉寄信箱清單以保護隱私。
+
+**Q：安裝前可以先試用看看操作流程嗎？**
+A：可以，直接打開 [免安裝線上互動練習場](https://cagoooo.github.io/tw-school-gongwen-autofill/simulator/)，用虛構公文與模擬系統畫面一步步走完一鍵簽辦、歸檔與送校網。
 
 ---
 
