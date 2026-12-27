@@ -3,7 +3,7 @@
 改作自阿凱老師（桃園市龍潭區石門國民小學）的 [tw-school-gongwen-autofill](https://github.com/cagoooo/tw-school-gongwen-autofill)，MIT 授權。
 適用臺中市學校公文系統 `https://odisedu.taichung.gov.tw/`。
 
-## 目前功能（v0.2.0）
+## 目前功能（v0.3.0）
 
 | 功能 | 狀態 |
 |---|---|
@@ -13,17 +13,17 @@
 | ✍ 簽辦（主辦公文）：把檔號、決行層級、擬辦內容填進便簽 | 可用：一所國小在 Edge 試過，其他學校請先拿單純的公文試 |
 | 紫色會辦（受會、會核意見） | 開發中 |
 | 🗄 歸檔、批次歸檔 | 開發中：會真的送出公文，測試完成前先鎖住 |
-| 📤 送校務系統網頁公告（school.tc.edu.tw） | 開發中：v0.3.0 測試中，下載檔 v0.2.0 還沒有這個功能；先用「複製無障礙 HTML」貼上 |
+| 📤 送校務系統網頁公告（school.tc.edu.tw） | 可用：填好「新增訊息」表單，上傳附件和儲存自己按 |
 
 外掛不會簽收、傳送或歸檔。簽辦只填便簽，「儲存」「傳送」都由承辦人自己按；便簽已經有內容時會先問要不要換掉。公文內容只在自己的電腦處理，不傳到外部，也不接 AI。
 只有按「開啟 Gmail 寫信」或「加入日曆」時，才會把草稿帶到 Google 的頁面。
 
 ## 安裝（Edge 或 Chrome）
 
-1. [下載 v0.2.0 安裝檔](https://github.com/jung915st/tw-school-gongwen-autofill/raw/taichung/taichung/download/gongwen-taichung-v0.2.0.zip)並解壓縮，資料夾放在固定位置，之後不要刪。
+1. [下載 v0.3.0 安裝檔](https://github.com/jung915st/tw-school-gongwen-autofill/raw/taichung/taichung/download/gongwen-taichung-v0.3.0.zip)並解壓縮，資料夾放在固定位置，之後不要刪。
 2. Edge 開 `edge://extensions`，Chrome 開 `chrome://extensions`。
 3. 打開「開發人員模式」，按「載入解壓縮」（Chrome 是「載入未封裝項目」），選 `gongwen-taichung` 資料夾。
-4. 重新整理公文系統，公文文號下面會出現「📥 存檔」「✉ 轉寄」。
+4. 重新整理公文系統，公文文號下面會出現「📤 送公告」「📥 存檔」「✉ 轉寄」「✍ 簽辦」。
 
 ## 更新
 
@@ -38,7 +38,7 @@
 
 已經打開公文製作視窗時，也可以按左下角「一鍵簽辦範本」。
 
-## 送公告（v0.3.0，測試中）
+## 送公告
 
 1. 先在同一個瀏覽器登入校務系統 `https://school.tc.edu.tw/`。
 2. 公文清單按「📤 送公告」，會打開「訊息管理 → 新增訊息」，填好標題、內容、公告期間，並選好附件。
