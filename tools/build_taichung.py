@@ -38,11 +38,24 @@ PATCHES = {
         ("    targetUrl = await ensureFullNewsCreateUrl(targetUrl, cfg.gwConfig && cfg.gwConfig.office);\n", '', 1),
         (r'edms\.tycg\.gov\.tw', r'edmsedu\.taichung\.gov\.tw', 3),
     ],
-    # 簽辦只填便簽：頁面世界這一層也擋掉傳送與歸檔，就算收到要求也不會執行
+    # 簽辦只填便簽、歸檔只開到「線上簽核傳送」：頁面世界這一層也擋掉自動傳送與代按「確定」
     'edms-main.js': [
         ('edms.tycg.gov.tw/DocEditorHome', 'edmsedu.taichung.gov.tw/DocEditorHome', 1),
         ('const job = ev.data.job || {};', 'const job = { ...ev.data.job, autoSend: false, sendOnly: false };', 1),
-        ('      await archive();\n', "      throw new Error('臺中版還沒有開放歸檔');\n", 1),
+        # 會辦意見：這份便簽已經有檔號（或沒有檔號欄位）就不動檔號和決行層級；已經有內容就停手，不換掉
+        ("        if (!job.fileClass) throw needFix(",
+         "        const keepNo = !!job.review && (!!keepYear() || !sideBtn(/^檔\\s*號$/));\n        if (!keepNo && !job.fileClass) throw needFix(", 1),
+        ("        await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號');\n        await setLevel(job.level || '第二層決行'); steps.push('決行層級');\n",
+         "        if (keepNo) steps.push('檔號未更動', '決行層級未更動');\n        else {\n          await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號');\n          await setLevel(job.level || '第二層決行'); steps.push('決行層級');\n        }\n", 1),
+        ("    const yes = window.confirm('這份公文的便簽已經寫了內容：",
+         "    if (job.review) throw Object.assign(new Error('這份便簽已經有內容，會辦意見沒有填入，原本的內容沒有改動。請自己加上意見'), { gwCancelled: true });\n    const yes = window.confirm('這份公文的便簽已經寫了內容：", 1),
+        ('（請確認這份是否為主辦公文，受會／決行／唯讀公文沒有新增便簽按鈕）', '（決行、已送出或唯讀的公文沒有這個按鈕）', 1),
+        ('（請改點左下角藍色「🗄 一鍵歸檔」）', '（請改點左下角藍色「🗄 歸檔」）', 1),
+        # 歸檔：核對後停在「確定」，由承辦人自己按；不需要 debugger 權限，也不看 PIN 有沒有填
+        ("    if (!d.getElementById('rtbcPIN_CODE').value) throw new Error('憑證 PIN 碼沒有記住，請在視窗裡自己輸入後按確定');\n", '', 1),
+        ('      const auto = await trustedClickOk(f);\n', "      const auto = { ok: false, error: '' }; // 臺中版不代按「確定」\n", 1),
+        ('`已核對：${what}、PIN 已記住。自動按確定沒成功（${auto.error}），請按紅框的「確定」完成簽章送出。`',
+         '`已核對：${what}。還沒有送出：要歸檔請自己按紅框的「確定」（PIN 碼自己輸入），不要就按「離開」。`', 1),
     ],
     'edms.js': [
         ('edms.tycg.gov.tw/DocEditorHome', 'edmsedu.taichung.gov.tw/DocEditorHome', 1),
@@ -51,31 +64,45 @@ PATCHES = {
         ("const autoSend = $('.auto').checked;", 'const autoSend = false;', 1),
         ('    if (running) return;\n    running = true;\n',
          '    if (running) return;\n    running = true;\n    job = { ...job, autoSend: false, sendOnly: false };\n', 1),
-        # 決行公文的一鍵歸檔不顯示、也不執行
-        ('modeArchive.hidden = !isArchiveMode;', 'modeArchive.hidden = true;', 1),
-        ('    if (archiving) return;\n    cancelCloseEditor();\n',
-         "    if (globalThis.GW_EDITION.lockedButtons.includes('archive')) return;\n    if (archiving) return;\n    cancelCloseEditor();\n", 1),
+        ("reviewKind: isRv ? (t.kind || '') : '',", "review: isRv, reviewKind: isRv ? (t.kind || '') : '',", 1),
+        ("'✓ 已填好便簽：檔號、決行層級、內容。請檢查後自己按「儲存」與「傳送」。'", "`✓ 已填好便簽：${ev.data.steps.slice(1).join('、')}。請檢查後自己按「儲存」與「傳送」。`", 1),
+        ('確認這份在「主辦公文」分頁（受會／決行公文不走簽辦）', '確認這份在「主辦公文」「受會公文」或「會核公文」分頁（決行公文不走簽辦）', 1),
+        # 歸檔：只開到「線上簽核傳送」並核對，「確定」由承辦人自己按；送出後也不自動關視窗，避免簽章中途被關掉
+        ("    clickAllowed = true;\n    window.postMessage({ type: 'GW_ARCHIVE', docNo }", "    window.postMessage({ type: 'GW_ARCHIVE', docNo }", 1),
+        ("if (ev.data.ok) { bumpStat('archive'); closeEditorSoon('archive'); }", "if (ev.data.ok) bumpStat('archive');", 1),
+        # 等承辦人按「確定」時，訊息移到右下角，不擋住傳送視窗
+        ('      .toast.err {', '      .toast.low { left: auto; right: 18px; top: auto; bottom: 18px; transform: none; width: min(380px, calc(100vw - 32px)); }\n      .toast.err {', 1),
+        ("if (ev.data.type === 'GW_ARCHIVE_ASK') say(ev.data.msg, false, 0);", "if (ev.data.type === 'GW_ARCHIVE_ASK') { say(ev.data.msg, false, 0); toast.classList.add('low'); }", 1),
+        ('say(`歸檔中${docNo', 'say(`準備歸檔${docNo', 1),
+        ("archiveText.textContent = '歸檔中…';", "archiveText.textContent = '等您按「確定」…';", 1),
+        ("archiveText.textContent = '一鍵歸檔';", "archiveText.textContent = '歸檔';", 1),
+        ('<span class="fab-text">一鍵歸檔</span>', '<span class="fab-text">歸檔</span>', 1),
+        ('aria-label="一鍵歸檔功能引導"', 'aria-label="歸檔功能引導"', 1),
+        ('🗄 決行公文可直接一鍵歸檔', '🗄 決行公文可以從這裡歸檔', 1),
+        ('點下方按鈕就能自動「傳送歸檔 → 檔管人員」。', '點下方按鈕會打開「傳送歸檔」並核對對象，最後的「確定」由您自己按。', 1),
+        ('立即一鍵歸檔 →', '開始歸檔 →', 1),
+        ('title="存查歸檔：自動執行「傳送歸檔 → 檔管人員」並完成確定"', 'title="存查歸檔：打開「傳送歸檔」並核對對象，「確定」由您自己按"', 1),
+        ('✓ 已送出存查歸檔（檔管人員）。公文系統清單重新整理後，這份會從決行公文消失。', '✓ 傳送歸檔視窗已關閉。請回決行公文清單確認這份已經不在，再關掉這個視窗。', 1),
         # 臺中版的問題不要送到原作者的許願頁
         ("  const WISH_ACTION = { label: '💬 回報／許願', onClick: () => window.open('https://cagoooo.github.io/Akai/wish/', '_blank', 'noopener,noreferrer') };\n", '', 1),
         ('      WISH_ACTION,\n', '', 1),
         (', WISH_ACTION]', ']', 1),
         ('a@school.tyc.edu.tw, b@school.tyc.edu.tw', 'a@school.tc.edu.tw, b@school.tc.edu.tw', 1),
     ],
-    'sign-templates.js': [
-        # 還沒實測的按鈕鎖住：舊設定或匯入的設定檔也打不開
-        ("        if (typeof u[k] === 'boolean') out[k] = u[k];\n      }\n    }\n    return out;",
-         "        if (typeof u[k] === 'boolean') out[k] = u[k];\n      }\n    }\n    for (const k of E.lockedButtons || []) out[k] = false;\n    return out;", 1),
-    ],
     'odis.js': [
         ('（odis.tycg.gov.tw）', '（odisedu.taichung.gov.tw）', 1),
         # 臺中的主辦清單第 2 格是「公文性質」，不是機關；改看「來文機關」欄，沒有這欄的分頁照原版往下找
         ("    const agencyText = popCells[1] ? cleanCellText(popCells[1]) : '';\n",
          "    const srcCol = colIndex(tr, /^來文機關$/);\n    const agencyText = srcCol >= 0 && tr.cells[srcCol] ? cleanCellText(tr.cells[srcCol]) : '';\n", 1),
-        ("      if (mainTab) addSignButton(doc, wrap, tr, false);\n      if (reviewTab) addSignButton(doc, wrap, tr, true);\n      if (commitList) addArchiveButton(doc, wrap, tr);\n",
-         "      const locked = (globalThis.GW_EDITION && GW_EDITION.lockedButtons) || [];\n"
-         "      if (mainTab && !locked.includes('sign')) addSignButton(doc, wrap, tr, false);\n"
-         "      if (reviewTab && !locked.includes('review')) addSignButton(doc, wrap, tr, true);\n"
-         "      if (commitList && !locked.includes('archive')) addArchiveButton(doc, wrap, tr);\n", 1),
+        # 臺中的受會、會核清單在自己的框架裡，那一頁沒有分頁標籤，改看網址
+        ('const isReviewTab = (doc) => isActiveTab(doc, /^受會/) || isActiveTab(doc, /^會核/);', 'const isReviewTab = () => /USER_LIST_WORK_(Support|Flow)\\.aspx/i.test(location.pathname);', 1),
+        ("reviewKind: t.kind || '',", "review: isReview, reviewKind: t.kind || '',", 1),
+        # 歸檔：送下一關的確認窗與最後的「確定」都由承辦人自己按；不提供批次歸檔
+        ('    if (ok) ok.click();\n', "    if (ok) { ok.style.outline = '4px solid #c0392b'; ok.focus(); }\n", 1),
+        ('    if (!cands.length || (globalThis.GW_UI_BUTTONS', '    if (!GW_EDITION.batchArchive || !cands.length || (globalThis.GW_UI_BUTTONS', 1),
+        ('存查歸檔：自動走「傳送至下一關 → 傳送歸檔 → 檔管人員」並用已記住的憑證 PIN 確定', '存查歸檔：打開「傳送歸檔」並核對傳送對象是檔管人員，「確定」由您自己按', 1),
+        ('`🗄 ${docNo} 存查歸檔中…（公文製作視窗會自動處理；若「確定」出現紅框請自己按）`', '`🗄 ${docNo} 準備歸檔：請按紅框的「確定」。公文製作沒有自動打開「傳送歸檔」時，按左下角「🗄 歸檔」`', 1),
+        ('      send.click(); // 跟手動按「傳送至下一關」一樣\n', "      send.click(); // 跟手動按「傳送至下一關」一樣\n      setTimeout(() => { b.disabled = false; b.textContent = '🗄 歸檔'; }, 5000); // 中途離開也能再按一次\n", 1),
         ('<span class="gw-og-chip">📤 送校網（免下載發公告）</span>', '<span class="gw-og-chip">📤 送公告（填好校務系統公告）</span>', 1),
         ("post.textContent = '📤 送校網';", "post.textContent = '📤 送公告';", 1),
         ('取得本文與附件，打開校網新增公告並自動帶入', '讀取本文與附件，打開校務系統「新增訊息」並填好；上傳附件和儲存由您自己按', 1),
@@ -89,9 +116,9 @@ PATCHES = {
         ('        <span class="gw-og-chip">✍ 簽辦（一鍵填便簽）</span>\n        <span class="gw-og-chip">🗄 歸檔（決行存查一鍵送出）</span>\n',
          '        <span class="gw-og-chip">✍ 簽辦（填便簽，不自動傳送）</span>\n        <span class="gw-og-chip">✉ 轉寄（Email 草稿、日曆、無障礙 HTML）</span>\n', 1),
         ("hidden ? '📤 顯示送校網' : '🙈 隱藏'", "hidden ? '📥 顯示按鈕' : '🙈 隱藏'", 1),
-        ('「送校網／存檔」', '「送公告／存檔／轉寄／簽辦」', 2),
+        ('「送校網／存檔」', '「送公告／存檔／轉寄／簽辦／歸檔」', 2),
         ('近期亮點：決行「🗄 批次歸檔」支援一鍵展開最大筆數與續批提示（並修正憑證簽章中提前關窗）、存檔資料夾自選日期在前、窄螢幕「▤ 精簡模式」、純本機「✉ 轉寄 Email」。',
-         '臺中版目前提供送公告（填好校務系統公告，不自動儲存）、存檔、簽辦（填便簽，不自動傳送）、轉寄、日曆、無障礙 HTML 與限辦提醒。', 1),
+         '臺中版目前提供送公告（填好校務系統公告，不自動儲存）、存檔、簽辦與會辦意見（填便簽，不自動傳送）、歸檔（「確定」自己按）、轉寄、日曆、無障礙 HTML 與限辦提醒。', 1),
         ('<a class="gw-og-btn" href="https://cagoooo.github.io/Akai/wish/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">💬 回饋／許願</a>\n        ', '', 1),
         ('a@school.tyc.edu.tw, b@school.tyc.edu.tw', 'a@school.tc.edu.tw, b@school.tc.edu.tw', 1),
     ],

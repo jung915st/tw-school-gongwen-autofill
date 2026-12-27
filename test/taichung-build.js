@@ -40,10 +40,10 @@ function list(path, tab) {
 }
 
 // 公文製作視窗：檔號、決行層級、便簽編輯器的假頁面。job 故意要求自動傳送，確認臺中版不會照做
-async function editor(job) {
+async function editor(job, { text = '', year = '' } = {}) {
   const dom = new JSDOM(`<body><div class="RadMenu" id="menu"></div><div id="side"><div class="contentFormat" id="b-file">檔號</div><div class="contentFormat" id="b-level">決行層級</div></div>
-<ol id="檔號"><li data-bullet="保存年限："></li></ol><div><select id="decisionSelector"><option>第二層決行</option></select><span class="ui-selectmenu-button">第二層決行</span></div>
-<div id="paper"><div id="不分段有項次" prngroup="不分段有項次" contenteditable="true">&nbsp;</div></div></body>`, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://edmsedu.taichung.gov.tw/DocEditorHome' });
+<ol id="檔號"><li data-bullet="保存年限：">${year}</li></ol><div><select id="decisionSelector"><option>第二層決行</option></select><span class="ui-selectmenu-button">第二層決行</span></div>
+<div id="paper"><div id="不分段有項次" prngroup="不分段有項次" contenteditable="true">${text || '&nbsp;'}</div></div></body>`, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://edmsedu.taichung.gov.tw/DocEditorHome' });
   const w = dom.window;
   const d = w.document;
   w.Element.prototype.getClientRects = function () { return this.isConnected ? [{ width: 1, height: 1 }] : []; };
@@ -73,11 +73,41 @@ async function editor(job) {
   const signed = once('GW_SIGN_DONE');
   w.postMessage({ type: 'GW_SIGN_FILL', job });
   const done = await signed;
-  const archived = once('GW_ARCHIVE_DONE');
-  w.postMessage({ type: 'GW_ARCHIVE', docNo: '1150009999' });
-  const arch = await archived;
   await wait(300);
-  return { done, arch, log, paper: paper.textContent.trim() };
+  return { done, log, paper: paper.textContent.trim() };
+}
+
+// 決行模式的假公文製作視窗：按「傳送歸檔」會開出「線上簽核傳送」。user 是傳送對象；press 是承辦人自己按的按鈕
+async function archive(user, press) {
+  const dom = new JSDOM('<body><div class="RadMenu" id="menu"></div></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://edmsedu.taichung.gov.tw/DocEditorHome' });
+  const w = dom.window;
+  const d = w.document;
+  const log = { menu: [], ok: 0, okBeforeUser: 0, ask: '', trusted: 0 };
+  const seen = (win) => { win.Element.prototype.getClientRects = function () { return this.isConnected ? [{ width: 1, height: 1 }] : []; }; };
+  seen(w);
+  const open = (t) => {
+    log.menu.push(t);
+    const f = d.createElement('iframe');
+    d.body.append(f);
+    seen(f.contentWindow);
+    f.contentWindow.$find = () => null;
+    const fd = f.contentWindow.document;
+    fd.body.innerHTML = `<input id="rcbcEVN_NAME_Input" value="存查歸檔"><input id="rcbcUSER_NAME_Input" value="${user}"><input id="rtbcPIN_CODE"><button id="RadButtonOK">確定</button><button id="RadButtonCancel">離開</button>`;
+    fd.getElementById('RadButtonOK').addEventListener('click', () => { log.ok += 1; log.menu.push('送出'); f.remove(); });
+    fd.getElementById('RadButtonCancel').addEventListener('click', () => f.remove());
+  };
+  w.$find = (id) => (id === 'menu' ? { findItemByText: (t) => (t === '傳送歸檔' && !log.ok ? { get_visible: () => true, get_enabled: () => true, click: () => open(t) } : null) } : null);
+  w.postMessage = (data) => setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { data, source: w })), 0);
+  w.eval(fs.readFileSync(`${EXT}/edms-main.js`, 'utf8'));
+  w.addEventListener('message', (e) => {
+    if (e.data.type === 'GW_TRUSTED_CLICK') log.trusted += 1;
+    if (e.data.type !== 'GW_ARCHIVE_ASK') return;
+    log.ask = e.data.msg;
+    setTimeout(() => { log.okBeforeUser = log.ok; d.querySelector('iframe').contentWindow.document.getElementById(press).click(); }, 800);
+  });
+  const done = new Promise((ok) => w.addEventListener('message', (e) => { if (e.data.type === 'GW_ARCHIVE_DONE') ok(e.data); }));
+  w.postMessage({ type: 'GW_ARCHIVE', docNo: '1150009999' });
+  return { done: await done, log };
 }
 
 // 校務系統「新增訊息」的假表單：確認只填欄位、選檔案，不按「開始上傳」「儲存」
@@ -143,7 +173,16 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('公文製作：檔號、案次號、內容都填好', e.done.ok && e.log.cls === '019' && e.log.caseNo === '01' && e.paper === '擬存參', JSON.stringify(e));
   check('公文製作：就算要求自動傳送也不儲存、不傳送', e.log.menu.length === 0 && !e.done.steps.includes('傳送'), JSON.stringify(e.log));
   check('公文製作：「只傳送」的要求也不會傳送', so.log.menu.length === 0 && !so.done.steps.includes('傳送'), JSON.stringify(so.log));
-  check('公文製作：歸檔要求會被拒絕', e.arch.ok === false && /還沒有開放/.test(e.arch.msg), JSON.stringify(e.arch));
+  const co = { text: '敬悉。', label: '敬悉', level: '第二層決行', fileClass: '019', caseNo: '01', review: true, autoSend: true };
+  const [r1, r2, r3] = await Promise.all([editor(co, { year: '5' }), editor(co), editor(co, { text: '別人寫的意見', year: '5' })]);
+  check('會辦：已有檔號就不動檔號與決行層級，只填意見', r1.done.ok && r1.log.cls === '' && r1.paper === '敬悉。' && r1.done.steps.includes('檔號未更動') && r1.log.menu.length === 0, JSON.stringify(r1));
+  check('會辦：沒有檔號時照設定填', r2.done.ok && r2.log.cls === '019' && r2.paper === '敬悉。' && r2.log.menu.length === 0, JSON.stringify(r2));
+  check('會辦：便簽已有內容就停手，不換掉', !r3.done.ok && r3.done.cancelled && r3.paper === '別人寫的意見' && r3.log.cls === '', JSON.stringify(r3));
+
+  const [a1, a2, a3] = await Promise.all([archive('檔管人員', 'RadButtonOK'), archive('虛構人員', 'RadButtonOK'), archive('檔管人員', 'RadButtonCancel')]);
+  check('歸檔：核對後停在「確定」，承辦人按了才算完成', a1.done.ok && a1.log.okBeforeUser === 0 && a1.log.ok === 1 && a1.log.trusted === 0 && a1.log.ask.includes('還沒有送出'), JSON.stringify(a1));
+  check('歸檔：對象不是檔管人員就停手', !a2.done.ok && /檔管人員/.test(a2.done.msg) && a2.log.ok === 0 && !a2.log.ask, JSON.stringify(a2));
+  check('歸檔：按「離開」不會送出', !a3.done.ok && a3.log.ok === 0 && /沒有送出/.test(a3.done.msg), JSON.stringify(a3));
 
   d.querySelector('.gw-btn.post').click();
   await wait(150);
@@ -156,12 +195,26 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const n2 = await news({ content: '自己寫的內容' });
   check('校務系統：表單已有內容時先問，不直接蓋掉', n2.log.content === '自己寫的內容' && n2.d.getElementById('title').value === '' && n2.text.includes('已經有內容'), n2.text);
 
-  const c = list('USER_LIST_WORK_Commit.aspx', '決行');
+  const c = list('USER_LIST_WORK_Commit.aspx', '');
   await wait(150);
-  check('決行清單沒有歸檔與批次歸檔', !c.w.document.querySelector('.gw-btn.archive, .gw-btn.batch-archive') && !!c.w.document.querySelector('.gw-btn.save'));
-  const r = list('USER_LIST_WORK_Support.aspx', '受會');
+  const cd = c.w.document;
+  check('決行清單有歸檔，沒有批次歸檔', !!cd.querySelector('.gw-btn.archive') && !cd.querySelector('.gw-btn.batch-archive'));
+  for (const [path, name] of [['USER_LIST_WORK_Support.aspx', '受會'], ['USER_LIST_WORK_Flow.aspx', '會核']]) {
+    const r = list(path, ''); // 真實頁面的分頁標籤在外層，這一頁裡沒有
+    await wait(150);
+    const rd = r.w.document;
+    rd.querySelector('input[onclick*="EDMS_Open_File"]').onclick = () => {};
+    const btn = rd.querySelector('.gw-btn.sign.review');
+    if (btn) btn.click();
+    const item = rd.querySelector('.gw-signmenu .gw-sm-tpl[data-i="0"]');
+    if (item) item.click();
+    await wait(50);
+    const j = r.stored.pendingSign;
+    check(`${name}清單有會辦，交接的工作一定不傳送`, !!j && j.review === true && j.autoSend === false && j.text === '敬悉。' && !rd.querySelector('.gw-btn.archive'), JSON.stringify(j));
+  }
+  const un = list('USER_LIST_WORK_Sign.aspx', '');
   await wait(150);
-  check('受會清單沒有會辦按鈕', !r.w.document.querySelector('.gw-btn.sign'));
+  check('未簽收清單沒有簽辦、會辦、歸檔', !un.w.document.querySelector('.gw-btn.sign, .gw-btn.archive'));
   console.log(res.join('\n'));
   process.exit(res.every((x) => x.startsWith('通過')) ? 0 : 1);
 })();

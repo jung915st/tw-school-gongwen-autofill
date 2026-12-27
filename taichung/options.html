@@ -19,6 +19,7 @@
   small { color: #46564c; display: block; font-size: 14px; }
   .cls-row { display: grid; grid-template-columns: 140px 1fr 110px auto; gap: 8px; margin: 0 0 8px; }
   .tpl-row { display: grid; grid-template-columns: 1fr 180px auto; gap: 8px; margin: 0 0 12px; }
+  .rv-row { display: grid; grid-template-columns: 180px 1fr auto; gap: 8px; margin: 0 0 8px; }
   .tpl-row textarea { grid-column: 1 / -1; }
   h3 { font-size: 16px; margin: 20px 0 8px; }
   .bad { border-color: #b42318 !important; }
@@ -30,7 +31,7 @@
   footer div { max-width: 760px; margin: 0 auto; padding: 12px 20px; display: flex; gap: 12px; align-items: center; justify-content: flex-end; }
   #msg { margin-right: auto; }
   .credit { font-size: 14px; color: #46564c; }
-  @media (max-width: 560px) { .grp, .cls-row, .tpl-row { grid-template-columns: 1fr; } }
+  @media (max-width: 560px) { .grp, .cls-row, .tpl-row, .rv-row { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -62,15 +63,19 @@
     <h3>擬辦範本</h3>
     <div id="templates"></div>
     <button type="button" id="add-template">新增範本</button>
+    <h3>會辦意見</h3>
+    <div id="reviews"></div>
+    <button type="button" id="add-review">新增意見</button>
+    <small>受會、會核公文按紫色「✍ 會辦」時的選項。便簽已經有內容時不會填入。</small>
   </section>
 
   <section>
     <h2>清單上的按鈕</h2>
     <label class="row"><input type="checkbox" id="btn-show-post"><span>📤 送公告<small>打開校務系統「新增訊息」並填好，同時存檔一份</small></span></label>
     <label class="row"><input type="checkbox" id="btn-show-save"><span>📥 存檔</span></label>
-    <label class="row"><input type="checkbox" id="btn-show-sign"><span>✍ 簽辦</span></label>
+    <label class="row"><input type="checkbox" id="btn-show-sign"><span>✍ 簽辦、會辦</span></label>
+    <label class="row"><input type="checkbox" id="btn-show-archive"><span>🗄 歸檔<small>只在決行、結案方式「存查」的公文出現。打開「傳送歸檔」並核對對象，「確定」和 PIN 碼由您自己處理</small></span></label>
     <label class="row"><input type="checkbox" id="btn-show-email"><span>✉ 轉寄</span></label>
-    <small>受會意見、歸檔還在開發，這一版沒有開放。</small>
   </section>
 
   <section>

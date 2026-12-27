@@ -37,6 +37,13 @@
     row.append(input(t.label, '按鈕名稱'), level, delButton(row, '刪除這個範本'), text);
     $('templates').append(row);
   }
+  function addReview(t = {}) {
+    const row = document.createElement('div');
+    row.className = 'rv-row';
+    row.original = t;
+    row.append(input(t.label, '按鈕名稱'), input(t.text, '會辦意見'), delButton(row, '刪除這個意見'));
+    $('reviews').append(row);
+  }
   // 從公文製作視窗帶過來的「要改哪一格」
   function showFix(fix) {
     if (!fix || Date.now() - fix.ts > 60000) return;
@@ -68,7 +75,7 @@
     $('save-folder-format').value = FORMATS.includes(cfg.saveFolderFormat) ? cfg.saveFolderFormat : FORMATS[0];
     $('include-docno-main').checked = !!cfg.includeDocNoInMain;
     $('append-file-type').checked = !!cfg.appendFileType;
-    for (const k of ['post', 'save', 'sign', 'email']) {
+    for (const k of ['post', 'save', 'sign', 'archive', 'email']) {
       const v = cfg.uiButtons && cfg.uiButtons[k];
       $('btn-show-' + k).checked = typeof v === 'boolean' ? v : ui[k] !== false;
     }
@@ -78,6 +85,9 @@
     for (const c of cfg.classes || []) addClass(c);
     $('templates').replaceChildren();
     for (const t of (cfg.templates && cfg.templates.length ? cfg.templates : globalThis.GW_SUGGESTED_TEMPLATES)) addTemplate(t);
+    const rv = cfg.reviewTemplates;
+    $('reviews').replaceChildren();
+    for (const t of (rv && rv.on && rv.co && rv.co.length ? rv.co : globalThis.GW_DEFAULT_REVIEW_TEMPLATES)) addReview(t);
   }
 
   async function save() {
@@ -98,15 +108,21 @@
       level: r.querySelector('select').value,
     })).filter((t) => t.label || t.text);
     if (templates.some((t) => !t.label || !t.text)) { $('msg').textContent = '範本的按鈕名稱和擬辦內容都要填，才能儲存'; return; }
+    const reviews = [...$('reviews').children].map((r) => {
+      const [label, text] = [...r.querySelectorAll('input')].map((i) => i.value.trim());
+      return { level: LEVELS[1], ...r.original, label, text };
+    }).filter((t) => t.label || t.text);
+    if (reviews.some((t) => !t.label || !t.text)) { $('msg').textContent = '會辦意見的按鈕名稱和內容都要填，才能儲存'; return; }
     cfg = {
       ...cfg,
       saveFolderFormat: $('save-folder-format').value,
       includeDocNoInMain: $('include-docno-main').checked,
       appendFileType: $('append-file-type').checked,
-      uiButtons: { ...cfg.uiButtons, post: $('btn-show-post').checked, save: $('btn-show-save').checked, sign: $('btn-show-sign').checked, email: $('btn-show-email').checked },
+      uiButtons: { ...cfg.uiButtons, post: $('btn-show-post').checked, save: $('btn-show-save').checked, sign: $('btn-show-sign').checked, archive: $('btn-show-archive').checked, email: $('btn-show-email').checked },
       emailGroups: globalThis.GW_NORM_EMAIL_GROUPS(rows),
       classes,
       templates,
+      reviewTemplates: { check: [], ...cfg.reviewTemplates, on: reviews.length > 0, co: reviews },
     };
     try {
       await chrome.storage.local.set({ gwConfig: cfg });
@@ -120,6 +136,7 @@
   $('add-group').addEventListener('click', () => addGroup());
   $('add-class').addEventListener('click', () => addClass());
   $('add-template').addEventListener('click', () => addTemplate());
+  $('add-review').addEventListener('click', () => addReview());
   $('save').addEventListener('click', save);
   $('open-odis').addEventListener('click', () => chrome.tabs.create({ url: globalThis.GW_EDITION.odisUrl }));
   chrome.storage.local.get('gwConfig').then((r) => { cfg = (r && r.gwConfig) || {}; render(); return chrome.storage.local.get('gwFix'); }).then((r) => showFix(r && r.gwFix));
