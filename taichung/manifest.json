@@ -2,8 +2,8 @@
   "manifest_version": 3,
   "name": "公文自動填入小幫手（臺中市公文系統）",
   "short_name": "公文小幫手臺中版",
-  "version": "0.2.0",
-  "description": "臺中市學校公文系統：一鍵存檔（本文＋附件自動命名）、簽辦範本填入便簽（不自動傳送）、轉寄 Email 草稿、加入 Google 日曆、複製無障礙 HTML、限辦提醒。全部在本機執行，不接外部 AI。",
+  "version": "0.3.0",
+  "description": "臺中市學校公文系統：一鍵存檔（本文＋附件自動命名）、簽辦範本填入便簽（不自動傳送）、公文帶入校務系統公告（不自動儲存）、轉寄 Email 草稿、加入 Google 日曆、複製無障礙 HTML、限辦提醒。全部在本機執行，不接外部 AI。",
   "permissions": ["storage", "downloads"],
   "host_permissions": ["https://odisedu.taichung.gov.tw/*"],
   "background": { "service_worker": "background.js" },
@@ -28,6 +28,17 @@
     {
       "matches": ["https://edmsedu.taichung.gov.tw/DocEditorHome*"],
       "js": ["edms-main.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://school.tc.edu.tw/open-news/open-news-news/*"],
+      "js": ["vendor/pdf.min.js", "vendor/pdf.worker.min.js", "parser.js", "news.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://school.tc.edu.tw/open-news/open-news-news/*"],
+      "js": ["news-main.js"],
       "world": "MAIN",
       "run_at": "document_idle"
     }

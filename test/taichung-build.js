@@ -9,7 +9,7 @@ const PY = process.platform === 'win32' ? 'python' : 'python3';
 execFileSync(PY, ['tools/build_taichung.py'], { stdio: 'pipe' });
 const EXT = 'dist/taichung';
 const m = JSON.parse(fs.readFileSync(`${EXT}/manifest.json`, 'utf8'));
-check('只在臺中學校公文系統的清單與公文製作視窗執行', [...new Set(m.content_scripts.flatMap((c) => c.matches))].join() === 'https://odisedu.taichung.gov.tw/USER/*,https://odisedu.taichung.gov.tw/LIB/*,https://edmsedu.taichung.gov.tw/DocEditorHome*');
+check('只在臺中學校公文系統與校務系統的訊息管理執行', [...new Set(m.content_scripts.flatMap((c) => c.matches))].join() === 'https://odisedu.taichung.gov.tw/USER/*,https://odisedu.taichung.gov.tw/LIB/*,https://edmsedu.taichung.gov.tw/DocEditorHome*,https://school.tc.edu.tw/open-news/open-news-news/*');
 check('只要求 storage、downloads 與臺中學校公文系統', JSON.stringify([m.permissions, m.host_permissions]) === JSON.stringify([['storage', 'downloads'], ['https://odisedu.taichung.gov.tw/*']]));
 
 const EATT = '<select id="DL_EattList"><option value="P1">387000000X_1150009999_print.pdf</option><option value="P2">387000000X_1150009999_ATTACH1.pdf</option></select><input type="button" onclick="fEatt_Download(\'GOVX\')">';
@@ -79,6 +79,38 @@ async function editor(job) {
   await wait(300);
   return { done, arch, log, paper: paper.textContent.trim() };
 }
+
+// 校務系統「新增訊息」的假表單：確認只填欄位、選檔案，不按「開始上傳」「儲存」
+async function news({ content = '', permitted = true } = {}) {
+  const dom = new JSDOM(`<body>${permitted ? '<button type="button" data-title="add">新增訊息</button>' : ''}<div id="area"></div></body>`, { runScripts: 'outside-only', url: 'https://school.tc.edu.tw/open-news/open-news-news/index' });
+  const w = dom.window;
+  const d = w.document;
+  const log = { content, files: [], clicks: [], taken: 0 };
+  d.addEventListener('submit', (e) => { e.preventDefault(); log.clicks.push('submit'); });
+  if (permitted) d.querySelector('[data-title=add]').addEventListener('click', () => {
+    d.getElementById('area').innerHTML = `<form id="newsForm"><input id="title"><input type="radio" name="is_inside" id="in0"><input type="radio" name="is_inside" id="in1"><input id="dateRange" value="2026-12-27 22:40 - 2027-01-03 22:40"><textarea id="contentData"></textarea>
+      <input type="file" multiple><button type="button" id="up">開始上傳</button><p>檔案上傳格式(大小不超過10MB)：<span>jpg,pdf,docx</span></p><button type="submit" id="save">儲存</button></form>`;
+    for (const id of ['up', 'save']) d.getElementById(id).addEventListener('click', () => log.clicks.push(id));
+    const input = d.querySelector('input[type=file]');
+    Object.defineProperty(input, 'files', { set(v) { log.files.push(...[...v].map((f) => f.name)); }, get() { return []; } });
+  });
+  w.tinymce = { get: () => ({ initialized: true, getContent: () => log.content, setContent: (h) => { log.content = h; }, save() {} }) };
+  w.DataTransfer = class { constructor() { this.files = []; this.items = { add: (f) => this.files.push(f) }; } };
+  w.File.prototype.arrayBuffer = async () => new w.ArrayBuffer(4);
+  w.postMessage = (data) => setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { data, source: w })), 0);
+  const store = { pendingHandoff: 1 };
+  const file = (name) => ({ name, type: '', b64: 'JVBERg==' });
+  w.chrome = {
+    storage: { local: { get: (k, cb) => { if (cb) cb(store); return Promise.resolve(store); }, set: (o) => { Object.assign(store, o); return Promise.resolve(); } } },
+    runtime: { sendMessage: async () => { log.taken += 1; return { ok: true, meta: { docNo: '1150009999', subject: '辦理虛構研習活動，請查照。', date: '115/12/21' }, files: [file('387000000X_1150009999_print.pdf'), file('387000000X_1150009999_ATTACH1.docx'), file('387000000X_1150009999_ATTACH2.exe')] }; } },
+  };
+  w.eval(fs.readFileSync(`${EXT}/parser.js`, 'utf8'));
+  w.GongwenParser.readPdf = async () => ({ numPages: 1, pages: [] }); // 當成掃描檔，標題改用清單的主旨
+  for (const f of ['news-main.js', 'news.js']) w.eval(fs.readFileSync(`${EXT}/${f}`, 'utf8'));
+  await wait(900);
+  const panel = d.getElementById('gw-news-panel');
+  return { d, log, store, text: panel ? panel.shadowRoot.querySelector('.body').textContent : '' };
+}
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 (async () => {
   const p = list('USER_LIST_WORK.aspx', '主辦');
@@ -86,7 +118,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   const d = p.w.document;
   const has = (c) => d.querySelectorAll('.gw-btns .gw-btn.' + c).length;
   check('主辦清單有存檔、轉寄', has('save') === 1 && has('email') === 1, `${has('save')}/${has('email')}`);
-  check('主辦清單有簽辦、沒有歸檔；送校網藏起來', has('sign') === 1 && has('archive') === 0 && d.documentElement.classList.contains('gw-hide-post'));
+  check('主辦清單有簽辦、送公告，沒有歸檔', has('sign') === 1 && has('archive') === 0 && has('post') === 1 && !d.documentElement.classList.contains('gw-hide-post') && d.querySelector('.gw-btn.post').textContent.includes('送公告'));
   check('按鈕放在公文文號那一格', !!d.querySelector('.gw-btns') && /^\s*1150009999/.test(d.querySelector('.gw-btns').closest('td').textContent));
   d.querySelector('.gw-btn.save').click();
   await wait(150);
@@ -112,6 +144,17 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('公文製作：就算要求自動傳送也不儲存、不傳送', e.log.menu.length === 0 && !e.done.steps.includes('傳送'), JSON.stringify(e.log));
   check('公文製作：「只傳送」的要求也不會傳送', so.log.menu.length === 0 && !so.done.steps.includes('傳送'), JSON.stringify(so.log));
   check('公文製作：歸檔要求會被拒絕', e.arch.ok === false && /還沒有開放/.test(e.arch.msg), JSON.stringify(e.arch));
+
+  d.querySelector('.gw-btn.post').click();
+  await wait(150);
+  check('送公告把本文與附件交給背景程式', p.sent.some((x) => x.type === 'GW_HANDOFF' && x.action === 'post' && x.files.length === 2));
+  const n = await news();
+  const val = (id) => n.d.getElementById(id).value;
+  check('校務系統：標題、內容、公告期間都填好', val('title').includes('虛構研習活動') && n.log.content.includes('虛構研習活動') && /^2026-12-27 22:40 - \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(val('dateRange')) && !val('dateRange').endsWith('2027-01-03 22:40'), `${val('title')}|${n.log.content}|${val('dateRange')}`);
+  check('校務系統：只選允許的附件，不自動放本文', n.log.files.length === 1 && n.log.files[0].endsWith('.docx') && n.text.includes('格式不能上傳'), JSON.stringify([n.log.files, n.text]));
+  check('校務系統：不按「開始上傳」「儲存」，公開或內部也不代選', n.log.clicks.length === 0 && !n.d.querySelector('[name=is_inside]:checked'), JSON.stringify(n.log.clicks));
+  const n2 = await news({ content: '自己寫的內容' });
+  check('校務系統：表單已有內容時先問，不直接蓋掉', n2.log.content === '自己寫的內容' && n2.d.getElementById('title').value === '' && n2.text.includes('已經有內容'), n2.text);
 
   const c = list('USER_LIST_WORK_Commit.aspx', '決行');
   await wait(150);

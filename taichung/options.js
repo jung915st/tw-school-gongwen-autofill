@@ -68,7 +68,7 @@
     $('save-folder-format').value = FORMATS.includes(cfg.saveFolderFormat) ? cfg.saveFolderFormat : FORMATS[0];
     $('include-docno-main').checked = !!cfg.includeDocNoInMain;
     $('append-file-type').checked = !!cfg.appendFileType;
-    for (const k of ['save', 'sign', 'email']) {
+    for (const k of ['post', 'save', 'sign', 'email']) {
       const v = cfg.uiButtons && cfg.uiButtons[k];
       $('btn-show-' + k).checked = typeof v === 'boolean' ? v : ui[k] !== false;
     }
@@ -103,7 +103,7 @@
       saveFolderFormat: $('save-folder-format').value,
       includeDocNoInMain: $('include-docno-main').checked,
       appendFileType: $('append-file-type').checked,
-      uiButtons: { ...cfg.uiButtons, save: $('btn-show-save').checked, sign: $('btn-show-sign').checked, email: $('btn-show-email').checked },
+      uiButtons: { ...cfg.uiButtons, post: $('btn-show-post').checked, save: $('btn-show-save').checked, sign: $('btn-show-sign').checked, email: $('btn-show-email').checked },
       emailGroups: globalThis.GW_NORM_EMAIL_GROUPS(rows),
       classes,
       templates,

@@ -23,15 +23,19 @@ SRC = ROOT / 'extension'
 TC = ROOT / 'taichung'
 OUT = ROOT / 'dist' / 'taichung'
 FILES = ['background.js', 'diag.js', 'edms-main.js', 'edms.js', 'odis.js', 'parser.js', 'sign-templates.js']
-OWN = ['manifest.json', 'edition.js', 'options.html', 'options.js']  # 臺中自己的檔案，整份取代
+OWN = ['manifest.json', 'edition.js', 'news.js', 'news-main.js', 'options.html', 'options.js']  # 臺中自己的檔案，整份取代
 DIRS = ['icons', 'vendor']
 ODIS = 'https://odisedu.taichung.gov.tw/'
 EDMS = 'https://edmsedu.taichung.gov.tw/'  # 公文製作視窗
+NEWS = 'https://school.tc.edu.tw/open-news/open-news-news/'  # 校務系統「訊息管理」
 
 # 檔案 → [(原文, 換成, 應出現次數)]
 PATCHES = {
     'background.js': [
         ("const ODIS_URL = 'https://odis.tycg.gov.tw/';", f"const ODIS_URL = '{ODIS}';", 1),
+        # 送公告：全市學校都用校務系統同一個網址，不需要設定校網網址與處室
+        ("    await forgetWrongOffice(cfg, cfg.gwConfig && cfg.gwConfig.office);\n    targetUrl = resolveCreateUrl(cfg, DEFAULT_CREATE_URL);\n", '    targetUrl = EDITION.newsUrl;\n', 1),
+        ("    targetUrl = await ensureFullNewsCreateUrl(targetUrl, cfg.gwConfig && cfg.gwConfig.office);\n", '', 1),
         (r'edms\.tycg\.gov\.tw', r'edmsedu\.taichung\.gov\.tw', 3),
     ],
     # 簽辦只填便簽：頁面世界這一層也擋掉傳送與歸檔，就算收到要求也不會執行
@@ -72,7 +76,12 @@ PATCHES = {
          "      if (mainTab && !locked.includes('sign')) addSignButton(doc, wrap, tr, false);\n"
          "      if (reviewTab && !locked.includes('review')) addSignButton(doc, wrap, tr, true);\n"
          "      if (commitList && !locked.includes('archive')) addArchiveButton(doc, wrap, tr);\n", 1),
-        ('        <span class="gw-og-chip">📤 送校網（免下載發公告）</span>\n', '', 1),
+        ('<span class="gw-og-chip">📤 送校網（免下載發公告）</span>', '<span class="gw-og-chip">📤 送公告（填好校務系統公告）</span>', 1),
+        ("post.textContent = '📤 送校網';", "post.textContent = '📤 送公告';", 1),
+        ('取得本文與附件，打開校網新增公告並自動帶入', '讀取本文與附件，打開校務系統「新增訊息」並填好；上傳附件和儲存由您自己按', 1),
+        ("'開啟校網…'", "'開啟校務系統…'", 1),
+        ("`✓ 已送出 ${files.length} 個檔案${res.saved ? '，並存檔' : ''}`", "`✓ 已帶到校務系統（還沒有發布）${res.saved ? '，並存檔' : ''}`", 1),
+        ('・送校網 ${post}・', '・送公告 ${post}・', 1),
         # 簽辦選單拿掉「自動傳送」勾選；沒有這個勾選框，交給公文製作視窗的一定是不傳送
         ("      <label class=\"gw-sm-auto\"><input type=\"checkbox\" name=\"gw-auto\" ${isReview ? '' : 'checked'}> 填好後自動傳送（陳核／會辦／核稿${globalThis.GW_ALLOW_DECISION_SEND ? '／決行' : ''}）</label>\n",
          '      <p class="gw-sm-auto">只填便簽，不會自動傳送</p>\n', 1),
@@ -80,9 +89,9 @@ PATCHES = {
         ('        <span class="gw-og-chip">✍ 簽辦（一鍵填便簽）</span>\n        <span class="gw-og-chip">🗄 歸檔（決行存查一鍵送出）</span>\n',
          '        <span class="gw-og-chip">✍ 簽辦（填便簽，不自動傳送）</span>\n        <span class="gw-og-chip">✉ 轉寄（Email 草稿、日曆、無障礙 HTML）</span>\n', 1),
         ("hidden ? '📤 顯示送校網' : '🙈 隱藏'", "hidden ? '📥 顯示按鈕' : '🙈 隱藏'", 1),
-        ('「送校網／存檔」', '「存檔／轉寄／簽辦」', 2),
+        ('「送校網／存檔」', '「送公告／存檔／轉寄／簽辦」', 2),
         ('近期亮點：決行「🗄 批次歸檔」支援一鍵展開最大筆數與續批提示（並修正憑證簽章中提前關窗）、存檔資料夾自選日期在前、窄螢幕「▤ 精簡模式」、純本機「✉ 轉寄 Email」。',
-         '臺中版目前提供存檔、簽辦（填便簽，不自動傳送）、轉寄、日曆、無障礙 HTML 與限辦提醒。', 1),
+         '臺中版目前提供送公告（填好校務系統公告，不自動儲存）、存檔、簽辦（填便簽，不自動傳送）、轉寄、日曆、無障礙 HTML 與限辦提醒。', 1),
         ('<a class="gw-og-btn" href="https://cagoooo.github.io/Akai/wish/" target="_blank" rel="noopener noreferrer" style="text-decoration:none">💬 回饋／許願</a>\n        ', '', 1),
         ('a@school.tyc.edu.tw, b@school.tyc.edu.tw', 'a@school.tc.edu.tw, b@school.tc.edu.tw', 1),
     ],
@@ -117,8 +126,8 @@ def check(out: Path):
     if m['permissions'] != ['storage', 'downloads'] or m['host_permissions'] != [ODIS + '*']:
         raise BuildError('權限和預期不同，請確認後再更新這個檢查')
     sites = {u for cs in m['content_scripts'] for u in cs['matches']}
-    if any(not u.startswith((ODIS, EDMS)) for u in sites):
-        raise BuildError('content_scripts 有臺中公文系統以外的網站')
+    if any(not u.startswith((ODIS, EDMS, NEWS)) for u in sites):
+        raise BuildError('content_scripts 有臺中公文系統與校務系統公告以外的網站')
     for f in ('manifest.json', 'edition.js', 'background.js', 'edms.js', 'edms-main.js', 'odis.js', 'options.js', 'options.html'):
         t = (out / f).read_text(encoding='utf-8')
         if re.search(r"(?:odis|edms)\\?\.tycg\\?\.gov", t):
