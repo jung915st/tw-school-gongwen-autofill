@@ -57,6 +57,14 @@
   const readPdf = async (file, maxPages) => P.readPdf(lib, new Uint8Array(await file.arrayBuffer()), { maxPages });
   // 內文已有「一、二、」，編輯器又會自動編號；直接寫在標籤上，編輯器和公告頁都不會重複
   const plainLists = (html) => html.replace(/<(ol|ul) class="list-unstyled/g, '<$1 style="list-style-type: none" class="list-unstyled');
+  // 兩個附件抓到同一個標題時加「(2)」，和存檔的檔名規則一樣
+  function uniqueName(name, taken) {
+    const dot = name.lastIndexOf('.');
+    let out = name;
+    for (let i = 2; taken.has(out.toLowerCase()); i++) out = dot > 0 ? `${name.slice(0, dot)}(${i})${name.slice(dot)}` : `${name}(${i})`;
+    taken.add(out.toLowerCase());
+    return out;
+  }
   async function prepare(files, meta, cfg) {
     const main = files.find((f) => P.isMainDocName(f.name)) || files.find((f) => /\.pdf$/i.test(f.name));
     if (!main) throw new Error('找不到公文本文 PDF');
@@ -65,25 +73,30 @@
     if (scanned) Object.assign(g, { subject: meta.subject || '', agency: g.agency || meta.agency || '', date: g.date || meta.date || '' });
     const links = g.links.map((l) => ({ url: l.url, label: l.label || '' }));
     const others = files.filter((f) => f !== main);
-    const usedNames = new Set();
+    const usedNames = new Set(); // renameAttachment 用來編流水號
+    const taken = new Set(); // 最後的檔名，含本文
+    const mainName = uniqueName(P.mainDocFileName(g, { includeDocNoInMain: cfg.includeDocNoInMain, appendFileType: cfg.appendFileType, fallbackDate: meta.date }), taken);
     const attachments = [];
     for (const [i, f] of others.entries()) {
       const info = {};
       let name = P.renameAttachment(f.name, g, { total: others.length, order: i + 1, usedNames, meta: info });
+      let pdfLinks = [];
       if (/\.pdf$/i.test(f.name)) {
         try {
           const pdf = await readPdf(f, 10);
           const title = info.inferred && P.extractAttachmentTitle(pdf, { maxPages: 2 });
           if (title) name = P.sanitizeFileName(title) + '.pdf';
-          for (const l of P.labelLinks(pdf)) if (!links.some((x) => x.url === l.url)) links.push({ url: l.url, label: l.label, from: name });
+          pdfLinks = P.labelLinks(pdf);
         } catch (e) { /* 附件讀不到文字：照樣帶入檔案 */ }
       }
-      attachments.push(new File([f], P.applyFormatTag(name, cfg.appendFileType), { type: f.type }));
+      name = uniqueName(P.applyFormatTag(name, cfg.appendFileType), taken);
+      for (const l of pdfLinks) if (!links.some((x) => x.url === l.url)) links.push({ url: l.url, label: l.label, from: name });
+      attachments.push(new File([f], name, { type: f.type }));
     }
     const end = P.guessDisableTime(g, new Date());
     return {
       title: P.buildTitle(g), html: plainLists(P.buildHtml(g, { includeSubject: scanned, links })), end, scanned, attachments,
-      main: new File([main], P.mainDocFileName(g, { includeDocNoInMain: cfg.includeDocNoInMain, fallbackDate: meta.date }), { type: main.type }),
+      main: new File([main], mainName, { type: main.type }),
     };
   }
 

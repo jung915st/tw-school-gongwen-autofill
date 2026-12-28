@@ -111,7 +111,7 @@ async function archive(user, press) {
 }
 
 // 校務系統「新增訊息」的假表單：確認只填欄位、選檔案，不按「開始上傳」「儲存」
-async function news({ content = '', permitted = true } = {}) {
+async function news({ content = '', permitted = true, atts = ['ATTACH1.docx', 'ATTACH2.exe'], title = '', gwConfig } = {}) {
   const dom = new JSDOM(`<body>${permitted ? '<button type="button" data-title="add">新增訊息</button>' : ''}<div id="area"></div></body>`, { runScripts: 'outside-only', url: 'https://school.tc.edu.tw/open-news/open-news-news/index' });
   const w = dom.window;
   const d = w.document;
@@ -128,14 +128,15 @@ async function news({ content = '', permitted = true } = {}) {
   w.DataTransfer = class { constructor() { this.files = []; this.items = { add: (f) => this.files.push(f) }; } };
   w.File.prototype.arrayBuffer = async () => new w.ArrayBuffer(4);
   w.postMessage = (data) => setTimeout(() => w.dispatchEvent(new w.MessageEvent('message', { data, source: w })), 0);
-  const store = { pendingHandoff: 1 };
+  const store = { pendingHandoff: 1, gwConfig };
   const file = (name) => ({ name, type: '', b64: 'JVBERg==' });
   w.chrome = {
     storage: { local: { get: (k, cb) => { if (cb) cb(store); return Promise.resolve(store); }, set: (o) => { Object.assign(store, o); return Promise.resolve(); } } },
-    runtime: { sendMessage: async () => { log.taken += 1; return { ok: true, meta: { docNo: '1150009999', subject: '辦理虛構研習活動，請查照。', date: '115/12/21' }, files: [file('387000000X_1150009999_print.pdf'), file('387000000X_1150009999_ATTACH1.docx'), file('387000000X_1150009999_ATTACH2.exe')] }; } },
+    runtime: { sendMessage: async () => { log.taken += 1; return { ok: true, meta: { docNo: '1150009999', subject: '辦理虛構研習活動，請查照。', date: '115/12/21' }, files: ['print.pdf', ...atts].map((n) => file('387000000X_1150009999_' + n)) }; } },
   };
   w.eval(fs.readFileSync(`${EXT}/parser.js`, 'utf8'));
   w.GongwenParser.readPdf = async () => ({ numPages: 1, pages: [] }); // 當成掃描檔，標題改用清單的主旨
+  if (title) Object.assign(w.GongwenParser, { extractAttachmentTitle: () => title, labelLinks: () => [] });
   for (const f of ['news-main.js', 'news.js']) w.eval(fs.readFileSync(`${EXT}/${f}`, 'utf8'));
   await wait(900);
   const panel = d.getElementById('gw-news-panel');
@@ -192,6 +193,11 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('校務系統：標題、內容、公告期間都填好', val('title').includes('虛構研習活動') && n.log.content.includes('虛構研習活動') && /^2026-12-27 22:40 - \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(val('dateRange')) && !val('dateRange').endsWith('2027-01-03 22:40'), `${val('title')}|${n.log.content}|${val('dateRange')}`);
   check('校務系統：只選允許的附件，不自動放本文', n.log.files.length === 1 && n.log.files[0].endsWith('.docx') && n.text.includes('格式不能上傳'), JSON.stringify([n.log.files, n.text]));
   check('校務系統：不按「開始上傳」「儲存」，公開或內部也不代選', n.log.clicks.length === 0 && !n.d.querySelector('[name=is_inside]:checked'), JSON.stringify(n.log.clicks));
+  const same = await news({ atts: ['ATTACH1.pdf', 'ATTACH2.pdf', 'ATTACH3.pdf'], title: '虛構研習實施計畫', gwConfig: { appendFileType: true } });
+  check('校務系統：附件抓到同一個標題時檔名不重複', same.log.files.length === 3 && new Set(same.log.files).size === 3 && same.log.files.every((f) => f.startsWith('虛構研習實施計畫') && f.endsWith('.pdf')), JSON.stringify(same.log.files));
+  [...same.d.getElementById('gw-news-panel').shadowRoot.querySelectorAll('.body button')].find((b) => b.textContent.includes('公文本文')).click();
+  await wait(50);
+  check('校務系統：補上本文時附件還在，檔名格式和附件一致', same.log.files.length === 4 && /（公文）.*\(PDF\)\.pdf$/.test(same.log.files[3]), JSON.stringify(same.log.files));
   const n2 = await news({ content: '自己寫的內容' });
   check('校務系統：表單已有內容時先問，不直接蓋掉', n2.log.content === '自己寫的內容' && n2.d.getElementById('title').value === '' && n2.text.includes('已經有內容'), n2.text);
 

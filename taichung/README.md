@@ -3,7 +3,7 @@
 改作自阿凱老師（桃園市龍潭區石門國民小學）的 [tw-school-gongwen-autofill](https://github.com/cagoooo/tw-school-gongwen-autofill)，MIT 授權。
 適用臺中市學校公文系統 `https://odisedu.taichung.gov.tw/`。
 
-## 目前功能（v0.4.0）
+## 目前功能（v0.4.1）
 
 | 功能 | 狀態 |
 |---|---|
