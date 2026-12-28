@@ -145,7 +145,14 @@
     if (area !== 'local') return;
     if (ch.gwConfig && ch.gwConfig.newValue && JSON.stringify(ch.gwConfig.newValue) !== JSON.stringify(cfg)) {
       const known = new Set([...$('classes').children].map((r) => r.querySelector('input').value.trim()));
+      const old = new Map((cfg.classes || []).map((c) => [c.cls, c.caseNo]));
       cfg = { ...cfg, ...ch.gwConfig.newValue };
+      // 在公文清單按「一鍵改成貴校格式」：畫面上的案次號跟著換，自己正在改的那一格不動
+      for (const r of $('classes').children) {
+        const [cls, , caseNo] = r.querySelectorAll('input');
+        const now = (cfg.classes || []).find((c) => c.cls === cls.value.trim());
+        if (now && caseNo.value.trim() === old.get(now.cls)) caseNo.value = now.caseNo;
+      }
       for (const c of cfg.classes || []) if (!known.has(c.cls)) addClass(c); // 只補新檔號，不蓋掉正在編輯的內容
     }
     if (ch.gwFix && ch.gwFix.newValue) showFix(ch.gwFix.newValue);

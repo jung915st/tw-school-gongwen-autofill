@@ -17,6 +17,7 @@
     label: '臺中市學校版',
     odisUrl: 'https://odisedu.taichung.gov.tw/',
     batchArchive: false,
+    autoSend: false,
     newsUrl: 'https://school.tc.edu.tw/open-news/open-news-news/index', // 校務系統「訊息管理」，全市學校同一個網址
     convertHost: 'tw.edu.tc.gw_convert',
     defaultCreateUrl: '',

@@ -42,11 +42,13 @@ PATCHES = {
     'edms-main.js': [
         ('edms.tycg.gov.tw/DocEditorHome', 'edmsedu.taichung.gov.tw/DocEditorHome', 1),
         ('const job = ev.data.job || {};', 'const job = { ...ev.data.job, autoSend: false, sendOnly: false };', 1),
-        # 會辦意見：這份便簽已經有檔號（或沒有檔號欄位）就不動檔號和決行層級；沒設定常用檔號也能填意見；已經有內容就停手，不換掉
-        ("        if (!job.fileClass) throw needFix(",
-         "        const keepNo = !!job.review && (!!keepYear() || !sideBtn(/^檔\\s*號$/));\n        if (!job.review && !job.fileClass) throw needFix(", 1),
-        ("        await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號');\n        await setLevel(job.level || '第二層決行'); steps.push('決行層級');\n",
-         "        if (keepNo) steps.push('檔號未更動', '決行層級未更動');\n        else {\n          if (job.fileClass) { await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號'); } else steps.push('檔號未填（請自己選）');\n          await setLevel(job.level || '第二層決行'); steps.push('決行層級');\n        }\n", 1),
+        # 會辦意見：這份便簽已經有檔號（或沒有檔號欄位）就不動檔號和決行層級；已經有內容就停手，不換掉
+        ("        if (!job.fileClass && !job.review) throw needFix(",
+         "        const keepNo = !!job.review && (!!keepYear() || !sideBtn(/^檔\\s*號$/));\n        if (!job.fileClass && !job.review) throw needFix(", 1),
+        ("        if (job.fileClass) { await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號'); }\n",
+         "        if (keepNo) steps.push('檔號未更動');\n        else if (job.fileClass) { await setFileNo(job.fileClass, job.caseNo || '01'); steps.push('檔號'); }\n", 1),
+        ("        await setLevel(job.level || '第二層決行'); steps.push('決行層級');\n",
+         "        if (keepNo) steps.push('決行層級未更動');\n        else { await setLevel(job.level || '第二層決行'); steps.push('決行層級'); }\n", 1),
         ("    const yes = window.confirm('這份公文的便簽已經寫了內容：",
          "    if (job.review) throw Object.assign(new Error('這份便簽已經有內容，會辦意見沒有填入，原本的內容沒有改動。請自己加上意見'), { gwCancelled: true });\n    const yes = window.confirm('這份公文的便簽已經寫了內容：", 1),
         ('（請確認這份是否為主辦公文，受會／決行／唯讀公文沒有新增便簽按鈕）', '（決行、已送出或唯讀的公文沒有這個按鈕）', 1),
@@ -64,12 +66,11 @@ PATCHES = {
         ("const autoSend = $('.auto').checked;", 'const autoSend = false;', 1),
         ('    if (running) return;\n    running = true;\n',
          '    if (running) return;\n    running = true;\n    job = { ...job, autoSend: false, sendOnly: false };\n', 1),
-        # 會辦不要求先設定常用檔號（原作者 Issue #4 建議）
-        ('    if (!C.length) {\n', '    if (!C.length && !isRv) {\n', 1),
-        ("|| {}).value || C[0].cls;\n    const c = C.find((x) => x.cls === cls) || C[0];", "|| {}).value || (C[0] || {}).cls || '';\n    const c = C.find((x) => x.cls === cls) || C[0] || { cls: '', caseNo: '' };", 1),
-        ('（檔號 ${job.fileClass}/${job.caseNo}、${job.level}）', "${job.fileClass ? `（檔號 ${job.fileClass}/${job.caseNo}、${job.level}）` : ''}", 1),
-        ("reviewKind: isRv ? (t.kind || '') : '',", "review: isRv, reviewKind: isRv ? (t.kind || '') : '',", 1),
-        ("'✓ 已填好便簽：檔號、決行層級、內容。請檢查後自己按「儲存」與「傳送」。'", "`✓ 已填好便簽：${ev.data.steps.slice(1).join('、')}。請檢查後自己按「儲存」與「傳送」。`", 1),
+        # 會辦沒有動到的欄位，訊息要說清楚
+        ('檔號未填|檔號未更動)$/', '檔號未填|(?:檔號|決行層級)未更動)$/', 1),
+        ("'檔號沒有更動，請檢查後'", "`${ev.data.steps.includes('決行層級未更動') ? '檔號和決行層級' : '檔號'}沒有更動，請檢查後`", 1),
+        # 臺中版不會存檔，設定頁沒有「一鍵改案次號」的紅框；案次號提醒在簽辦選單和面板上
+        ('，若只是案次號位數不同（01 與 1），直接點紅框裡的「✨ 一鍵把案次號改為 … 並儲存」就修好了；或照貴校', '，照貴校', 1),
         ('確認這份在「主辦公文」分頁（受會／決行公文不走簽辦）', '確認這份在「主辦公文」「受會公文」或「會核公文」分頁（決行公文不走簽辦）', 1),
         # 歸檔：只開到「線上簽核傳送」並核對，「確定」由承辦人自己按；送出後也不自動關視窗，避免簽章中途被關掉
         ("    clickAllowed = true;\n    window.postMessage({ type: 'GW_ARCHIVE', docNo }", "    window.postMessage({ type: 'GW_ARCHIVE', docNo }", 1),
@@ -93,6 +94,10 @@ PATCHES = {
         (', WISH_ACTION]', ']', 1),
         ('a@school.tyc.edu.tw, b@school.tyc.edu.tw', 'a@school.tc.edu.tw, b@school.tc.edu.tw', 1),
     ],
+    'sign-templates.js': [
+        # 「首次試跑保護」是給自動傳送用的，臺中版本來就不自動傳送，不顯示
+        ('    const s = st || {};\n    if (typeof s.signAutoSend', '    if (!root.GW_EDITION.autoSend) return false;\n    const s = st || {};\n    if (typeof s.signAutoSend', 1),
+    ],
     'odis.js': [
         ('（odis.tycg.gov.tw）', '（odisedu.taichung.gov.tw）', 1),
         # 臺中的主辦清單第 2 格是「公文性質」，不是機關；改看「來文機關」欄，沒有這欄的分頁照原版往下找
@@ -100,9 +105,6 @@ PATCHES = {
          "    const srcCol = colIndex(tr, /^來文機關$/);\n    const agencyText = srcCol >= 0 && tr.cells[srcCol] ? cleanCellText(tr.cells[srcCol]) : '';\n", 1),
         # 臺中的受會、會核清單在自己的框架裡，那一頁沒有分頁標籤，改看網址
         ('const isReviewTab = (doc) => isActiveTab(doc, /^受會/) || isActiveTab(doc, /^會核/);', 'const isReviewTab = () => /USER_LIST_WORK_(Support|Flow)\\.aspx/i.test(location.pathname);', 1),
-        # 有意見可選就能會辦，不要求先設定常用檔號
-        ('const ready = isReview ? (C.length > 0 || !!(globalThis.GW_CONFIGURED)) :', 'const ready = isReview ? T.length > 0 :', 1),
-        ("reviewKind: t.kind || '',", "review: isReview, reviewKind: t.kind || '',", 1),
         # 歸檔：送下一關的確認窗與最後的「確定」都由承辦人自己按；不提供批次歸檔
         ('    if (ok) ok.click();\n', "    if (ok) { ok.style.outline = '4px solid #c0392b'; ok.focus(); }\n", 1),
         ('    if (!cands.length || (globalThis.GW_UI_BUTTONS', '    if (!GW_EDITION.batchArchive || !cands.length || (globalThis.GW_UI_BUTTONS', 1),
@@ -118,7 +120,7 @@ PATCHES = {
         # 簽辦選單拿掉「自動傳送」勾選；沒有這個勾選框，交給公文製作視窗的一定是不傳送
         ("      <label class=\"gw-sm-auto\"><input type=\"checkbox\" name=\"gw-auto\" ${isReview ? '' : 'checked'}> 填好後自動傳送（陳核／會辦／核稿${globalThis.GW_ALLOW_DECISION_SEND ? '／決行' : ''}）</label>\n",
          '      <p class="gw-sm-auto">只填便簽，不會自動傳送</p>\n', 1),
-        ("await chrome.storage.local.set({ ...(isReview ? {} : { signAutoSend: autoSend }), pendingSign:", 'await chrome.storage.local.set({ pendingSign:', 1),
+        ("await chrome.storage.local.set({ ...(shouldSaveAuto ? { signAutoSend: autoSend } : {}), pendingSign:", 'await chrome.storage.local.set({ pendingSign:', 1),
         ('        <span class="gw-og-chip">✍ 簽辦（一鍵填便簽）</span>\n        <span class="gw-og-chip">🗄 歸檔（決行存查一鍵送出）</span>\n',
          '        <span class="gw-og-chip">✍ 簽辦（填便簽，不自動傳送）</span>\n        <span class="gw-og-chip">✉ 轉寄（Email 草稿、日曆、無障礙 HTML）</span>\n', 1),
         ("hidden ? '📤 顯示送校網' : '🙈 隱藏'", "hidden ? '📥 顯示按鈕' : '🙈 隱藏'", 1),

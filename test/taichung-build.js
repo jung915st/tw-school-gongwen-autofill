@@ -14,7 +14,7 @@ check('只要求 storage、downloads 與臺中學校公文系統', JSON.stringif
 
 const EATT = '<select id="DL_EattList"><option value="P1">387000000X_1150009999_print.pdf</option><option value="P2">387000000X_1150009999_ATTACH1.pdf</option></select><input type="button" onclick="fEatt_Download(\'GOVX\')">';
 const CONFIG = { uiButtons: { post: true, sign: true, archive: true }, classes: [{ cls: '019', name: '虛構業務', caseNo: '01' }], templates: [{ label: '擬存參', text: '擬存參', level: '第二層決行' }] };
-function list(path, tab, config = CONFIG) {
+function list(path, tab, config = CONFIG, more = { signAutoSend: true }) {
   const tabs = ['主辦', '受會', '決行', '會核', '未簽收'].map((n) => `<td class="UltraWebTab1_${n === tab ? 2 : 0}">${n}公文(1)</td>`).join('');
   const pop = "OpenPopMenuUser(event,'1','1150009999','','','','')";
   const html = `<table><tr>${tabs}</tr></table><input type="submit" value="查  詢"><table>
@@ -28,7 +28,7 @@ function list(path, tab, config = CONFIG) {
   const urls = [];
   const stored = {};
   w.chrome = {
-    storage: { local: { get: (k, cb) => { const r = { signAutoSend: true, gwConfig: config }; if (cb) cb(r); return Promise.resolve(r); }, set: (o) => { Object.assign(stored, o); return Promise.resolve(); }, remove: () => Promise.resolve() }, onChanged: { addListener() {} } },
+    storage: { local: { get: (k, cb) => { const r = { ...more, gwConfig: config }; if (cb) cb(r); return Promise.resolve(r); }, set: (o) => { Object.assign(stored, o); return Promise.resolve(); }, remove: () => Promise.resolve() }, onChanged: { addListener() {} } },
     runtime: { id: 'x', getManifest: () => m, sendMessage: (msg, cb) => { sent.push(msg); if (cb) cb({ ok: true, saved: (msg.files || []).length }); } },
   };
   w.fetch = async (u) => {
@@ -168,6 +168,18 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await wait(50);
   const job = p.stored.pendingSign;
   check('選範本後打開公文製作，交接的工作一定不傳送', opened === 1 && !!job && job.docNo === '1150009999' && job.fileClass === '019' && job.autoSend === false, JSON.stringify(job));
+
+  // 原版 v1.9.91：從辦過的公文看出學校的案次號是 1 不是 01，選單提醒並可一鍵修正
+  const cs = list('USER_LIST_WORK.aspx', '主辦', CONFIG, { gwSchoolCaseStyle: { style: 'unpadded', sample: '1' } });
+  await wait(150);
+  const csd = cs.w.document;
+  csd.querySelector('.gw-btn.sign').click();
+  await wait(50);
+  const tip = csd.querySelector('.gw-signmenu .gw-sm-casewarn');
+  check('案次號格式和學校不同時提醒，不出現自動傳送的試跑說明', !!tip && tip.textContent.includes('306') && !csd.querySelector('.gw-sm-firstguard') && !csd.querySelector('.gw-signmenu').textContent.includes('試跑'), csd.querySelector('.gw-signmenu').textContent);
+  tip.querySelector('.gw-sm-casebtn').click();
+  await wait(50);
+  check('一鍵把案次號改成學校格式，其他設定保留', !!cs.stored.gwConfig && cs.stored.gwConfig.classes[0].caseNo === '1' && cs.stored.gwConfig.classes[0].cls === '019' && cs.stored.gwConfig.templates.length === 1 && cs.stored.gwConfig.uiButtons.sign === true, JSON.stringify(cs.stored));
 
   const fill = { text: '擬存參', label: '擬存參', level: '第二層決行', fileClass: '019', caseNo: '01' };
   const [e, so] = await Promise.all([editor({ ...fill, autoSend: true }), editor({ ...fill, sendOnly: true })]);
