@@ -111,7 +111,8 @@ flowchart LR
 |---|---|---|
 | 桃園市 | 本專案 | 阿凱老師 |
 | 新北市 | [新北版・公務雲 SPEED 簽辦、會辦與 RPage 校網（ntpc-gongwen-autofill）](https://github.com/waibaba-fifi/ntpc-gongwen-autofill) | [@waibaba-fifi](https://github.com/waibaba-fifi) |
-| 臺中市 | [臺中版・ODIS／EDMS 簽辦、存檔、轉寄與校務系統公告（taichung）](https://github.com/jung915st/tw-school-gongwen-autofill/tree/taichung)｜[安裝與下載](https://github.com/jung915st/tw-school-gongwen-autofill/blob/taichung/taichung/README.md) | [@jung915st](https://github.com/jung915st) |
+| 臺中市 | [臺中版・ODIS／EDMS 簽辦、會辦、歸檔與校務系統公告（taichung）](https://github.com/jung915st/tw-school-gongwen-autofill/tree/taichung)｜[安裝與下載](https://github.com/jung915st/tw-school-gongwen-autofill/blob/taichung/taichung/README.md) | [@jung915st](https://github.com/jung915st) |
+| 彰化縣 | [彰化版・ODIS／EDMS 簽辦、轉寄、校網公告與教育處公告簽收（changhua）](https://github.com/hspsICT/tw-school-gongwen-autofill/tree/changhua)｜[安裝與下載](https://github.com/hspsICT/tw-school-gongwen-autofill/blob/changhua/changhua/README.md) | [@hspsICT](https://github.com/hspsICT) |
 | 高雄市 | [高雄版（feat/kaohsiung）](https://github.com/sj115566/tw-school-gongwen-autofill/tree/feat/kaohsiung) | [@sj115566](https://github.com/sj115566) |
 | 臺南市 | [臺南版・SPEED30 簽辦與批次歸檔（tn-school-gongwen-autofill）](https://github.com/imshikar/tn-school-gongwen-autofill) | [@imshikar](https://github.com/imshikar) |
 | 臺南市 | [臺南版・公文與教育公告送校網（tainan）](https://github.com/IceGGininder/tw-school-gongwen-autofill/tree/tainan) | [@IceGGininder](https://github.com/IceGGininder) |
@@ -199,7 +200,7 @@ A：不會。所有 PDF 解析、關鍵字範本推薦、無障礙 HTML 轉換�
 A：絕不會自動按儲存或發布。「送校網」只會填好符合 WCAG 2.2 無障礙格式的公告草稿、自動辨識附件 PDF 標題並提醒過期活動（榮譽榜永不自動勾選），發布前由承辦人親自核對確認。
 
 **Q：桃園以外的縣市（如高雄、臺南、新北、臺中、臺北）怎麼使用？**
-A：各縣市公文系統網址與表單結構不同，不能直接安裝桃園版；請先查看上方「各縣市版本」（目前已有新北版、臺中版、高雄版與兩套臺南版由在地夥伴維護）。尚未有版本的縣市可 Fork 本專案，沿用超過 60% 全台通用的 PDF 解析與無障礙轉檔核心，照 `docs/ADAPTATION-GUIDE.md` 對接貴縣市系統。
+A：各縣市公文系統網址與表單結構不同，不能直接安裝桃園版；請先查看上方「各縣市版本」（目前已有新北版、臺中版、彰化版、高雄版與兩套臺南版由在地夥伴維護）。尚未有版本的縣市可 Fork 本專案，沿用超過 60% 全台通用的 PDF 解析與無障礙轉檔核心，照 `docs/ADAPTATION-GUIDE.md` 對接貴縣市系統。
 
 **Q：校網不是 XOOPS 或 NSS，也能用無障礙轉檔嗎？**
 A：可以。使用面板內的「`</>` 複製無障礙 HTML」或「📋 複製內文」，即可把解析完成的無障礙格式直接貼到任意校網編輯器。
