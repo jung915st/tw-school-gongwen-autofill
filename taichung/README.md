@@ -3,7 +3,7 @@
 改作自阿凱老師（桃園市龍潭區石門國民小學）的 [tw-school-gongwen-autofill](https://github.com/cagoooo/tw-school-gongwen-autofill)，MIT 授權。
 適用臺中市學校公文系統 `https://odisedu.taichung.gov.tw/`。
 
-## 目前功能（v0.4.1）
+## 目前功能（v0.4.2）
 
 | 功能 | 狀態 |
 |---|---|
@@ -21,7 +21,7 @@
 
 ## 安裝（Edge 或 Chrome）
 
-1. [下載 v0.4.1 安裝檔](https://github.com/jung915st/tw-school-gongwen-autofill/raw/taichung/taichung/download/gongwen-taichung-v0.4.1.zip)並解壓縮，資料夾放在固定位置，之後不要刪。
+1. [下載 v0.4.2 安裝檔](https://github.com/jung915st/tw-school-gongwen-autofill/raw/taichung/taichung/download/gongwen-taichung-v0.4.2.zip)並解壓縮，資料夾放在固定位置，之後不要刪。
 2. Edge 開 `edge://extensions`，Chrome 開 `chrome://extensions`。
 3. 打開「開發人員模式」，按「載入解壓縮」（Chrome 是「載入未封裝項目」），選 `gongwen-taichung` 資料夾。
 4. 重新整理公文系統，公文文號下面會出現「📤 送公告」「📥 存檔」「✉ 轉寄」；主辦公文多「✍ 簽辦」，受會、會核公文多「✍ 會辦」，決行存查公文多「🗄 歸檔」。
@@ -41,8 +41,8 @@
 
 ## 會辦意見
 
-1. 受會或會核公文按紫色「✍ 會辦」，選一個意見。意見可以在設定頁修改。
-2. 公文製作視窗會打開並填好便簽。便簽已經有檔號時，檔號和決行層級都不動；已經有內容時不會填入，請自己加上意見。
+1. 受會或會核公文按紫色「✍ 會辦」，選一個意見。意見可以在設定頁修改；不用先設定常用檔號。
+2. 公文製作視窗會打開並填好便簽。便簽已經有檔號時，檔號和決行層級都不動；已經有內容時不會填入，請自己加上意見。便簽沒有檔號、設定頁也沒填時，只填意見並提醒你自己選檔號。
 3. 檢查後自己按「儲存」「傳送」。
 
 ## 歸檔

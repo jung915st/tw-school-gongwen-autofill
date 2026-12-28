@@ -14,7 +14,7 @@ check('只要求 storage、downloads 與臺中學校公文系統', JSON.stringif
 
 const EATT = '<select id="DL_EattList"><option value="P1">387000000X_1150009999_print.pdf</option><option value="P2">387000000X_1150009999_ATTACH1.pdf</option></select><input type="button" onclick="fEatt_Download(\'GOVX\')">';
 const CONFIG = { uiButtons: { post: true, sign: true, archive: true }, classes: [{ cls: '019', name: '虛構業務', caseNo: '01' }], templates: [{ label: '擬存參', text: '擬存參', level: '第二層決行' }] };
-function list(path, tab) {
+function list(path, tab, config = CONFIG) {
   const tabs = ['主辦', '受會', '決行', '會核', '未簽收'].map((n) => `<td class="UltraWebTab1_${n === tab ? 2 : 0}">${n}公文(1)</td>`).join('');
   const pop = "OpenPopMenuUser(event,'1','1150009999','','','','')";
   const html = `<table><tr>${tabs}</tr></table><input type="submit" value="查  詢"><table>
@@ -28,7 +28,7 @@ function list(path, tab) {
   const urls = [];
   const stored = {};
   w.chrome = {
-    storage: { local: { get: (k, cb) => { const r = { signAutoSend: true, gwConfig: CONFIG }; if (cb) cb(r); return Promise.resolve(r); }, set: (o) => { Object.assign(stored, o); return Promise.resolve(); }, remove: () => Promise.resolve() }, onChanged: { addListener() {} } },
+    storage: { local: { get: (k, cb) => { const r = { signAutoSend: true, gwConfig: config }; if (cb) cb(r); return Promise.resolve(r); }, set: (o) => { Object.assign(stored, o); return Promise.resolve(); }, remove: () => Promise.resolve() }, onChanged: { addListener() {} } },
     runtime: { id: 'x', getManifest: () => m, sendMessage: (msg, cb) => { sent.push(msg); if (cb) cb({ ok: true, saved: (msg.files || []).length }); } },
   };
   w.fetch = async (u) => {
@@ -175,7 +175,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   check('公文製作：就算要求自動傳送也不儲存、不傳送', e.log.menu.length === 0 && !e.done.steps.includes('傳送'), JSON.stringify(e.log));
   check('公文製作：「只傳送」的要求也不會傳送', so.log.menu.length === 0 && !so.done.steps.includes('傳送'), JSON.stringify(so.log));
   const co = { text: '敬悉。', label: '敬悉', level: '第二層決行', fileClass: '019', caseNo: '01', review: true, autoSend: true };
-  const [r1, r2, r3] = await Promise.all([editor(co, { year: '5' }), editor(co), editor(co, { text: '別人寫的意見', year: '5' })]);
+  const [r1, r2, r3, r4, s4] = await Promise.all([editor(co, { year: '5' }), editor(co), editor(co, { text: '別人寫的意見', year: '5' }), editor({ ...co, fileClass: '' }), editor({ ...fill, fileClass: '' })]);
+  check('會辦：沒設定常用檔號也能填意見，並提醒檔號還沒填', r4.done.ok && r4.log.cls === '' && r4.paper === '敬悉。' && r4.done.steps.some((s) => s.startsWith('檔號未填')) && r4.log.menu.length === 0, JSON.stringify(r4));
+  check('簽辦：沒設定檔號仍然先請使用者填設定', !s4.done.ok && s4.done.fix && s4.done.fix.field === 'cls' && s4.paper !== '擬存參', JSON.stringify(s4));
   check('會辦：已有檔號就不動檔號與決行層級，只填意見', r1.done.ok && r1.log.cls === '' && r1.paper === '敬悉。' && r1.done.steps.includes('檔號未更動') && r1.log.menu.length === 0, JSON.stringify(r1));
   check('會辦：沒有檔號時照設定填', r2.done.ok && r2.log.cls === '019' && r2.paper === '敬悉。' && r2.log.menu.length === 0, JSON.stringify(r2));
   check('會辦：便簽已有內容就停手，不換掉', !r3.done.ok && r3.done.cancelled && r3.paper === '別人寫的意見' && r3.log.cls === '', JSON.stringify(r3));
@@ -205,8 +207,9 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   await wait(150);
   const cd = c.w.document;
   check('決行清單有歸檔，沒有批次歸檔', !!cd.querySelector('.gw-btn.archive') && !cd.querySelector('.gw-btn.batch-archive'));
-  for (const [path, name] of [['USER_LIST_WORK_Support.aspx', '受會'], ['USER_LIST_WORK_Flow.aspx', '會核']]) {
-    const r = list(path, ''); // 真實頁面的分頁標籤在外層，這一頁裡沒有
+  const noClass = { ...CONFIG, classes: [] }; // 只改過會辦意見、沒填常用檔號的老師
+  for (const [path, name, config] of [['USER_LIST_WORK_Support.aspx', '受會'], ['USER_LIST_WORK_Flow.aspx', '會核'], ['USER_LIST_WORK_Support.aspx', '沒設定檔號的受會', noClass]]) {
+    const r = list(path, '', config); // 真實頁面的分頁標籤在外層，這一頁裡沒有
     await wait(150);
     const rd = r.w.document;
     rd.querySelector('input[onclick*="EDMS_Open_File"]').onclick = () => {};
