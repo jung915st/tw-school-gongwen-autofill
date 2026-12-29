@@ -88,8 +88,22 @@
     const end = P.guessDisableTime(g, new Date());
     return {
       title: P.buildTitle(g), html: plainLists(P.buildHtml(g, { includeSubject: scanned, links })), end, scanned, attachments,
-      main: new File([main], mainName, { type: main.type }),
+      mains: [new File([main], mainName, { type: main.type })],
     };
+  }
+  // 從「📝 擬稿」來的：標題和內容用勾選的研習場次，附件一份一份公文分別命名
+  async function prepareCourses(files, meta, cfg) {
+    const taken = new Set();
+    const again = (f) => { const name = P.uniqueFileName(f.name, taken); return name === f.name ? f : new File([f], name, { type: f.type }); };
+    const out = { title: meta.news.title, html: meta.news.html, scanned: false, attachments: [], mains: [], missed: [], courses: true };
+    for (const no of new Set(files.map((f) => f.doc))) {
+      let d;
+      try { d = await prepare(files.filter((f) => f.doc === no).map(toFile), (meta.news.docs || []).find((x) => x.docNo === no) || {}, cfg); } catch (e) { out.missed.push(no); continue; }
+      out.mains.push(...d.mains.map(again));
+      out.attachments.push(...d.attachments.map(again));
+    }
+    out.end = P.guessDisableTime({ subject: '', paragraphs: { 說明: meta.news.times.map((text) => ({ text })) } }, new Date());
+    return out;
   }
 
   // ---------- 填表單 ----------
@@ -164,6 +178,8 @@
     const { good, bad } = await pickFiles(form, doc.attachments);
     countPost();
     const lines = ['已填好標題和內容' + (period ? `，公告期間到 ${period}。` : '。公告期間請自己設定。')];
+    if (doc.courses) lines.push('內容是擬稿勾選的研習場次。報名方式、對象等說明請自己補上。');
+    if (doc.missed && doc.missed.length) lines.push(`公文 ${doc.missed.join('、')} 的附件讀不到，沒有帶入，請自己加上。`);
     if (doc.scanned) lines.push('這份公文是掃描檔，讀不到內文，只帶入主旨，請自己補上說明。');
     if (doc.end.warning) lines.push(doc.end.warning);
     if (good.length) lines.push(`附件已選好 ${good.length} 個：${good.map((f) => f.name).join('、')}。請按「開始上傳」，再把附件連結插入內容。`);
@@ -173,7 +189,7 @@
       actions: [{
         label: '附件也加上公文本文',
         onClick: async () => {
-          const m = await pickFiles(form, [doc.main]);
+          const m = await pickFiles(form, doc.mains);
           show([...lines, m.good.length ? '已加入公文本文。本文有承辦人姓名和電話，公開前請確認。' : '沒有帶入：' + m.bad.join('、')]);
         },
       }],
@@ -192,7 +208,8 @@
     const res = await chrome.runtime.sendMessage({ type: 'GW_TAKE' });
     if (!res || !res.ok) throw new Error((res && res.error) || '擴充功能沒有回應');
     if (!res.files || !res.files.length) return show(['公文已經超過 30 分鐘，請回公文系統再按一次「📤 送公告」。'], { error: true });
-    const doc = await prepare(res.files.map(toFile), res.meta || {}, gwConfig || {});
+    const meta = res.meta || {};
+    const doc = meta.news ? await prepareCourses(res.files, meta, gwConfig || {}) : await prepare(res.files.map(toFile), meta, gwConfig || {});
     if (!document.querySelector('#newsForm #title')) addButton().click();
     await waitFor(() => document.querySelector('#newsForm #title'), 15000);
     await fill(doc);

@@ -47,8 +47,8 @@ function list({ merge = true, ai = { ok: true, on: false }, docs = DOCS, config 
     log.urls.push(String(u));
     const no = (String(u).match(/GDOC_PK=(\d+)/) || String(u).match(/xml=(\d+)/) || [])[1];
     const text = String(u).includes('USER_SHOW_MERGE') ? `<a onclick="js_clsGDOC.GdocDetailWinOpen_Sub('1150009991','G%3d')">1150009991</a><table id="FKI_GRID1"><tr><td>副案文號</td><td>收創日期</td><td>來文機關</td><td>主旨</td></tr>${NOS.slice(1).map((n) => `<tr><td><a onclick="javascript:js_clsGDOC.GdocDetailWinOpen_Sub('${n}','G%3d');">${n}</a></td><td>115/12/22</td><td>${DOCS[n].agency || '虛構市立測試國民中學'}</td><td>${DOCS[n].subject}</td></tr>`).join('')}</table>`
-      : String(u).includes('EATTFILE') ? (docs[no] ? `<script>SetFrameData('../LIB/GDMS_Viewdi.aspx?xsl=gdms_view.xsl&xml=${no}');</script>` : '<p>沒有電子檔</p>') : view(docs[no]);
-    return { ok: true, status: 200, text: async () => text };
+      : String(u).includes('EATTFILE') ? (docs[no] ? `<select id="DL_EattList"><option value="P${no}">387000000X_${no}_print.pdf</option></select><input type="button" onclick="fEatt_Download('GOVX')"><script>SetFrameData('../LIB/GDMS_Viewdi.aspx?xsl=gdms_view.xsl&xml=${no}');</script>` : '<p>沒有電子檔</p>') : String(u).includes('DownLoad') ? '' : view(docs[no]);
+    return { ok: true, status: 200, text: async () => text, arrayBuffer: async () => new w.Uint8Array([37, 80, 68, 70]).buffer };
   };
   for (const f of m.content_scripts[0].js) w.eval(fs.readFileSync(`${EXT}/${f}`, 'utf8'));
   w.document.querySelector('input[onclick*="EDMS_Open_File"]').onclick = () => { log.opened += 1; };
@@ -95,6 +95,16 @@ async function openDraft(p) {
   await wait(20);
   const job = p.log.stored.pendingSign;
   check('填進便簽：交給公文製作，不儲存、不傳送', p.log.opened === 1 && job && job.docNo === '1150009991' && job.text.includes('自己加的') && job.level === '第三層決行' && job.fileClass === '019' && job.autoSend === false && !p.d.getElementById('gw-compose'), JSON.stringify(job));
+
+  const n = list();
+  const no2 = await openDraft(n);
+  const nb = [...no2.box.querySelectorAll('label.c input')];
+  for (const i of [1, 3, 4]) nb[i].checked = false;
+  no2.btn('送公告').click();
+  await wait(150);
+  const post = n.log.sent.find((x) => x.type === 'GW_HANDOFF');
+  check('送公告：只帶勾選場次的那幾份公文', !!post && post.action === 'post' && post.files.map((f) => f.doc).join() === '1150009991,1150009992', JSON.stringify(post && post.files.map((f) => f.doc)));
+  check('送公告：內容是場次，沒有便簽的擬辦', !!post && post.meta.news.title === '研習活動訊息彙整（共2項）' && post.meta.news.html.includes('<strong>一、虛構積木機器人</strong><br>日期時間：115年12月30日') && !post.meta.news.html.includes('網路公告周知') && !post.meta.news.html.includes('紙飛機') && n.log.opened === 0, JSON.stringify(post && post.meta.news));
 
   const one = list({ merge: false });
   const oo = await openDraft(one);

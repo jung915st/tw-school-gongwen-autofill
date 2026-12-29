@@ -36,6 +36,8 @@ PATCHES = {
     'background.js': [
         ("try { importScripts('parser.js'); }", "try { importScripts('ai.js'); } catch (e) { /* 沒載入就沒有 AI 擬稿 */ }\ntry { importScripts('parser.js'); }", 1),
         ("const ODIS_URL = 'https://odis.tycg.gov.tw/';", f"const ODIS_URL = '{ODIS}';", 1),
+        # 「📝 擬稿」帶多份公文的附件去公告時不另外存檔，不同公文的檔案不會混進同一個資料夾
+        ("(action === 'post' && cfg.saveCopy !== false)", "(action === 'post' && !meta.news && cfg.saveCopy !== false)", 1),
         # 送公告：全市學校都用校務系統同一個網址，不需要設定校網網址與處室
         ("    await forgetWrongOffice(cfg, cfg.gwConfig && cfg.gwConfig.office);\n    targetUrl = resolveCreateUrl(cfg, DEFAULT_CREATE_URL);\n", '    targetUrl = EDITION.newsUrl;\n', 1),
         ("    targetUrl = await ensureFullNewsCreateUrl(targetUrl, cfg.gwConfig && cfg.gwConfig.office);\n", '', 1),
@@ -122,7 +124,7 @@ PATCHES = {
         ('・送校網 ${post}・', '・送公告 ${post}・', 1),
         # 「📝 擬稿」：研習場次與 AI 擬稿都在 compose.js
         ("      if (commitList) addArchiveButton(doc, wrap, tr);\n",
-         "      if (commitList) addArchiveButton(doc, wrap, tr);\n      if (mainTab || reviewTab) globalThis.GW_COMPOSE.addButton({ doc, wrap, tr, isReview: reviewTab, help: { rowMeta, trapFocus, isCtxInvalid, showReloadCard, pencil: SEL_EDMS_OPEN } });\n", 1),
+         "      if (commitList) addArchiveButton(doc, wrap, tr);\n      if (mainTab || reviewTab) globalThis.GW_COMPOSE.addButton({ doc, wrap, tr, isReview: reviewTab, help: { rowMeta, trapFocus, fetchEattDoc, parseEattDoc, downloadFiles, sendToBackground, isCtxInvalid, showReloadCard, pencil: SEL_EDMS_OPEN } });\n", 1),
         # 簽辦選單拿掉「自動傳送」勾選；沒有這個勾選框，交給公文製作視窗的一定是不傳送
         ("      <label class=\"gw-sm-auto\"><input type=\"checkbox\" name=\"gw-auto\" ${isReview ? '' : 'checked'}> 填好後自動傳送（陳核／會辦／核稿${globalThis.GW_ALLOW_DECISION_SEND ? '／決行' : ''}）</label>\n",
          '      <p class="gw-sm-auto">只填便簽，不會自動傳送</p>\n', 1),

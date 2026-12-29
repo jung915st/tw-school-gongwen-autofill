@@ -187,6 +187,32 @@
       status.textContent = done;
     };
     if (courses.length) btn('📋 複製公告文字', false, () => { const c = chosen(); if (!c.length) { status.textContent = '請先勾選至少一場'; return; } copy(C.newsText(c, flags()), '已複製，可以貼到校務系統公告'); });
+    // 只帶勾選的場次和那幾份公文的附件；便簽的擬辦是內部文字，不會帶到公告
+    if (courses.length) {
+      const post = btn('📤 送公告', false, async () => {
+        const c = chosen();
+        if (!c.length) { status.textContent = '請先勾選至少一場'; return; }
+        const from = docs.filter((d) => c.some((k) => k.docNo === d.docNo));
+        post.disabled = true;
+        try {
+          const files = [];
+          for (const [i, d] of from.entries()) {
+            const { gov, items } = help.parseEattDoc(await help.fetchEattDoc(d.key[1], d.key[2]));
+            const got = await help.downloadFiles(gov, items, (t) => { status.textContent = `公文 ${i + 1}／${from.length}：${t}`; });
+            files.push(...got.map((f) => ({ ...f, doc: d.docNo })));
+          }
+          // 瀏覽器一次最多交接 64MB
+          if (files.reduce((n, f) => n + f.b64.length, 0) > 60e6) throw new Error('附件加起來太大，請少勾幾場，分次送公告');
+          status.textContent = '開啟校務系統…';
+          await help.sendToBackground('post', { ...meta, news: { title: C.newsTitle(c), html: C.newsHtml(c, flags()), times: c.flatMap((k) => k.times), docs: from.map((d) => ({ docNo: d.docNo, subject: d.subject, agency: d.agency })) } }, files);
+          status.textContent = `✓ 已把 ${c.length} 項研習帶到校務系統（還沒有發布）`;
+        } catch (e) {
+          if (help.isCtxInvalid(e)) { close(); help.showReloadCard(doc); return; }
+          status.textContent = '✗ ' + ((e && e.message) || e);
+        } finally { post.disabled = false; }
+      });
+      post.title = '打開校務系統「新增訊息」，填好勾選的研習場次並選好附件；上傳和儲存由您自己按';
+    }
     btn('📋 複製簽辦文字', false, () => copy(area.value, '已複製簽辦文字'));
     btn('✍ 填進便簽', true, async () => {
       const text = area.value.trim();

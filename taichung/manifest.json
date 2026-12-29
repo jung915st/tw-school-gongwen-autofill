@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "公文自動填入小幫手（臺中市公文系統）",
   "short_name": "公文小幫手臺中版",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "description": "臺中市學校公文系統的承辦小幫手：下載公文時自動整理檔名，列出研習場次，並把常用的簽辦意見和校務系統公告先填好，檢查後由您自己送出。AI 擬稿預設關閉，沒開啟時公文內容不會傳到外部。",
   "permissions": ["storage", "downloads"],
   "host_permissions": ["https://odisedu.taichung.gov.tw/*"],

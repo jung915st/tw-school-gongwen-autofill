@@ -202,5 +202,13 @@
     ].filter(Boolean).join('\n')).join('\n\n');
   }
 
-  root.GW_COURSES = { extract, outline, readPage, nameFromSubject, signText, newsText, lines };
+  // 帶到校務系統的標題與內容：一場一段，不含便簽的擬辦
+  const escHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const newsHtml = (courses, opt) => newsText(courses, opt).split('\n\n').map((block) => {
+    const [name, ...rest] = block.split('\n').map(escHtml);
+    return `<p><strong>${name}</strong>${rest.map((l) => '<br>' + l).join('')}</p>`;
+  }).join('');
+  const newsTitle = (courses) => (courses.length === 1 ? courses[0].name : `研習活動訊息彙整（共${courses.length}項）`);
+
+  root.GW_COURSES = { extract, outline, readPage, nameFromSubject, signText, newsText, newsHtml, newsTitle, lines };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

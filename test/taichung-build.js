@@ -111,7 +111,7 @@ async function archive(user, press) {
 }
 
 // 校務系統「新增訊息」的假表單：確認只填欄位、選檔案，不按「開始上傳」「儲存」
-async function news({ content = '', permitted = true, atts = ['ATTACH1.docx', 'ATTACH2.exe'], title = '', gwConfig } = {}) {
+async function news({ content = '', permitted = true, atts = ['ATTACH1.docx', 'ATTACH2.exe'], title = '', gwConfig, take } = {}) {
   const dom = new JSDOM(`<body>${permitted ? '<button type="button" data-title="add">新增訊息</button>' : ''}<div id="area"></div></body>`, { runScripts: 'outside-only', url: 'https://school.tc.edu.tw/open-news/open-news-news/index' });
   const w = dom.window;
   const d = w.document;
@@ -132,7 +132,7 @@ async function news({ content = '', permitted = true, atts = ['ATTACH1.docx', 'A
   const file = (name) => ({ name, type: '', b64: 'JVBERg==' });
   w.chrome = {
     storage: { local: { get: (k, cb) => { if (cb) cb(store); return Promise.resolve(store); }, set: (o) => { Object.assign(store, o); return Promise.resolve(); } } },
-    runtime: { sendMessage: async () => { log.taken += 1; return { ok: true, meta: { docNo: '1150009999', subject: '辦理虛構研習活動，請查照。', date: '115/12/21' }, files: ['print.pdf', ...atts].map((n) => file('387000000X_1150009999_' + n)) }; } },
+    runtime: { sendMessage: async () => { log.taken += 1; if (take) return { ok: true, meta: take.meta, files: take.files.map(([doc, n]) => ({ ...file(n), doc })) }; return { ok: true, meta: { docNo: '1150009999', subject: '辦理虛構研習活動，請查照。', date: '115/12/21' }, files: ['print.pdf', ...atts].map((n) => file('387000000X_1150009999_' + n)) }; } },
   };
   w.eval(fs.readFileSync(`${EXT}/parser.js`, 'utf8'));
   w.GongwenParser.readPdf = async () => ({ numPages: 1, pages: [] }); // 當成掃描檔，標題改用清單的主旨
@@ -212,6 +212,12 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   [...same.d.getElementById('gw-news-panel').shadowRoot.querySelectorAll('.body button')].find((b) => b.textContent.includes('公文本文')).click();
   await wait(50);
   check('校務系統：補上本文時附件還在，檔名格式和附件一致', same.log.files.length === 4 && /（公文）.*\(PDF\)\.pdf$/.test(same.log.files[3]), JSON.stringify(same.log.files));
+  const y = new Date().getFullYear() - 1911 + 1;
+  const many = await news({ title: '虛構場次表', take: { meta: { docNo: '1150009991', news: { title: '研習活動訊息彙整（共2項）', html: '<p><strong>一、虛構甲</strong></p>', times: [`${y}年1月13日（三）13:20~16:20`, `${y}年5月19日（三）下午1時30分`] } },
+    files: [['1150009991', '387000000X_1150009991_print.pdf'], ['1150009992', '387000000E_1150009992_print.pdf'], ['1150009992', '387000000E_1150009992_ATTACH1.pdf'], ['1150009993', '387000000E_1150009993_print.pdf'], ['1150009993', '387000000E_1150009993_ATTACH1.pdf']] } });
+  const mv = (id) => many.d.getElementById(id).value;
+  check('校務系統：擬稿帶來的場次當標題和內容，公告到最後一場之後', mv('title') === '研習活動訊息彙整（共2項）' && many.log.content.includes('虛構甲') && new RegExp(` - ${y + 1911}-05-(?:19|20) `).test(mv('dateRange')), `${mv('title')}|${many.log.content}|${mv('dateRange')}`);
+  check('校務系統：多份公文的附件都選好、檔名不重複，不放本文，不按任何送出', many.log.files.length === 2 && new Set(many.log.files).size === 2 && many.log.clicks.length === 0, JSON.stringify(many.log));
   const n2 = await news({ content: '自己寫的內容' });
   check('校務系統：表單已有內容時先問，不直接蓋掉', n2.log.content === '自己寫的內容' && n2.d.getElementById('title').value === '' && n2.text.includes('已經有內容'), n2.text);
 
