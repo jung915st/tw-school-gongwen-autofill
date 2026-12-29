@@ -23,15 +23,18 @@ SRC = ROOT / 'extension'
 TC = ROOT / 'taichung'
 OUT = ROOT / 'dist' / 'taichung'
 FILES = ['background.js', 'diag.js', 'edms-main.js', 'edms.js', 'odis.js', 'parser.js', 'sign-templates.js']
-OWN = ['manifest.json', 'edition.js', 'news.js', 'news-main.js', 'options.html', 'options.js']  # 臺中自己的檔案，整份取代
+OWN = ['manifest.json', 'edition.js', 'courses.js', 'ai.js', 'compose.js', 'news.js', 'news-main.js', 'options.html', 'options.js']  # 臺中自己的檔案，整份取代
 DIRS = ['icons', 'vendor']
 ODIS = 'https://odisedu.taichung.gov.tw/'
 EDMS = 'https://edmsedu.taichung.gov.tw/'  # 公文製作視窗
 NEWS = 'https://school.tc.edu.tw/open-news/open-news-news/'  # 校務系統「訊息管理」
+# AI 擬稿：選填的權限，使用者在設定頁開啟時瀏覽器才會問；沒開啟的人不受影響
+AI = ['https://generativelanguage.googleapis.com/*', 'https://api.anthropic.com/*', 'https://api.openai.com/*']
 
 # 檔案 → [(原文, 換成, 應出現次數)]
 PATCHES = {
     'background.js': [
+        ("try { importScripts('parser.js'); }", "try { importScripts('ai.js'); } catch (e) { /* 沒載入就沒有 AI 擬稿 */ }\ntry { importScripts('parser.js'); }", 1),
         ("const ODIS_URL = 'https://odis.tycg.gov.tw/';", f"const ODIS_URL = '{ODIS}';", 1),
         # 送公告：全市學校都用校務系統同一個網址，不需要設定校網網址與處室
         ("    await forgetWrongOffice(cfg, cfg.gwConfig && cfg.gwConfig.office);\n    targetUrl = resolveCreateUrl(cfg, DEFAULT_CREATE_URL);\n", '    targetUrl = EDITION.newsUrl;\n', 1),
@@ -117,6 +120,9 @@ PATCHES = {
         ("'開啟校網…'", "'開啟校務系統…'", 1),
         ("`✓ 已送出 ${files.length} 個檔案${res.saved ? '，並存檔' : ''}`", "`✓ 已帶到校務系統（還沒有發布）${res.saved ? '，並存檔' : ''}`", 1),
         ('・送校網 ${post}・', '・送公告 ${post}・', 1),
+        # 「📝 擬稿」：研習場次與 AI 擬稿都在 compose.js
+        ("      if (commitList) addArchiveButton(doc, wrap, tr);\n",
+         "      if (commitList) addArchiveButton(doc, wrap, tr);\n      if (mainTab || reviewTab) globalThis.GW_COMPOSE.addButton({ doc, wrap, tr, isReview: reviewTab, help: { rowMeta, trapFocus, isCtxInvalid, showReloadCard, pencil: SEL_EDMS_OPEN } });\n", 1),
         # 簽辦選單拿掉「自動傳送」勾選；沒有這個勾選框，交給公文製作視窗的一定是不傳送
         ("      <label class=\"gw-sm-auto\"><input type=\"checkbox\" name=\"gw-auto\" ${isReview ? '' : 'checked'}> 填好後自動傳送（陳核／會辦／核稿${globalThis.GW_ALLOW_DECISION_SEND ? '／決行' : ''}）</label>\n",
          '      <p class="gw-sm-auto">只填便簽，不會自動傳送</p>\n', 1),
@@ -160,6 +166,8 @@ def check(out: Path):
         raise BuildError('缺檔：' + '、'.join(missing))
     if m['permissions'] != ['storage', 'downloads'] or m['host_permissions'] != [ODIS + '*']:
         raise BuildError('權限和預期不同，請確認後再更新這個檢查')
+    if m.get('optional_host_permissions') != AI or 'optional_permissions' in m:
+        raise BuildError('選填權限只能是三家 AI 服務，請確認後再更新這個檢查')
     sites = {u for cs in m['content_scripts'] for u in cs['matches']}
     if any(not u.startswith((ODIS, EDMS, NEWS)) for u in sites):
         raise BuildError('content_scripts 有臺中公文系統與校務系統公告以外的網站')

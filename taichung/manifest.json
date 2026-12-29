@@ -2,10 +2,11 @@
   "manifest_version": 3,
   "name": "公文自動填入小幫手（臺中市公文系統）",
   "short_name": "公文小幫手臺中版",
-  "version": "0.5.0",
-  "description": "臺中市學校公文系統的承辦小幫手：下載公文時自動整理檔名，並把常用的簽辦意見和校務系統公告先填好，檢查後由您自己送出。全部在本機執行，不接外部 AI。",
+  "version": "0.6.0",
+  "description": "臺中市學校公文系統的承辦小幫手：下載公文時自動整理檔名，列出研習場次，並把常用的簽辦意見和校務系統公告先填好，檢查後由您自己送出。AI 擬稿預設關閉，沒開啟時公文內容不會傳到外部。",
   "permissions": ["storage", "downloads"],
   "host_permissions": ["https://odisedu.taichung.gov.tw/*"],
+  "optional_host_permissions": ["https://generativelanguage.googleapis.com/*", "https://api.anthropic.com/*", "https://api.openai.com/*"],
   "background": { "service_worker": "background.js" },
   "options_ui": { "page": "options.html", "open_in_tab": true },
   "action": {
@@ -16,7 +17,7 @@
   "content_scripts": [
     {
       "matches": ["https://odisedu.taichung.gov.tw/USER/*", "https://odisedu.taichung.gov.tw/LIB/*"],
-      "js": ["edition.js", "diag.js", "sign-templates.js", "odis.js"],
+      "js": ["edition.js", "diag.js", "sign-templates.js", "courses.js", "ai.js", "compose.js", "odis.js"],
       "all_frames": true,
       "run_at": "document_idle"
     },

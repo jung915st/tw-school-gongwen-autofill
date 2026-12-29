@@ -132,6 +132,55 @@
     }
   }
 
+  // ---------- AI 擬稿：金鑰存在 gwAi，和其他設定分開；只有背景程式會讀 ----------
+  const AI = globalThis.GW_AI;
+  let ai = {};
+  function showAi() {
+    const p = $('ai-provider').value;
+    $('ai-fields').hidden = !p;
+    $('ai-save').hidden = !p;
+    $('ai-off').hidden = !(ai.keys && Object.keys(ai.keys).length);
+    if (!p) return;
+    $('ai-key-page').href = AI.PROVIDERS[p].keyPage;
+    $('ai-key').value = (ai.keys && ai.keys[p]) || '';
+    $('ai-model').value = (ai.models && ai.models[p]) || AI.PROVIDERS[p].model;
+    $('ai-models').replaceChildren();
+  }
+  async function saveAi() {
+    const p = $('ai-provider').value;
+    const key = $('ai-key').value.trim();
+    const model = $('ai-model').value.trim() || AI.PROVIDERS[p].model;
+    const say = (t) => { $('ai-msg').textContent = t; };
+    if (!key) { say('請先貼上 API 金鑰'); return; }
+    try {
+      // 要在按下按鈕的當下問，瀏覽器才會跳出允許視窗
+      if (!(await chrome.permissions.request({ origins: [AI.PROVIDERS[p].origin] }))) { say(`沒有允許連到 ${AI.PROVIDERS[p].label}，AI 擬稿沒有開啟`); return; }
+      say('檢查金鑰…');
+      const list = await AI.models(p, key);
+      $('ai-models').replaceChildren(...list.map((m) => new Option(m, m)));
+      if (list.length && !list.includes(model)) { say(`金鑰可以用，但是找不到模型 ${model}。請從模型欄位的清單選一個，再按一次`); return; }
+      ai = { on: true, provider: p, keys: { ...ai.keys, [p]: key }, models: { ...ai.models, [p]: model } };
+      await chrome.storage.local.set({ gwAi: ai });
+      showAi();
+      say(`已開啟，使用 ${AI.PROVIDERS[p].label}（${model}）。檢查金鑰時沒有傳任何公文內容`);
+    } catch (e) { say('✗ ' + ((e && e.message) || e)); }
+  }
+  async function dropAi() {
+    ai = {};
+    await chrome.storage.local.remove('gwAi');
+    await chrome.permissions.remove({ origins: Object.values(AI.PROVIDERS).map((x) => x.origin) }).catch(() => {});
+    $('ai-provider').value = '';
+    $('ai-key').value = '';
+    showAi();
+    $('ai-msg').textContent = '已關閉，金鑰已從這個瀏覽器刪除';
+  }
+  $('ai-provider').add(new Option('不使用', ''));
+  for (const [k, v] of Object.entries(AI.PROVIDERS)) $('ai-provider').add(new Option(v.label, k));
+  $('ai-provider').addEventListener('change', () => { $('ai-msg').textContent = $('ai-provider').value || !ai.on ? '' : '還沒有關閉，要關閉請按「關閉並刪除金鑰」'; showAi(); });
+  $('ai-save').addEventListener('click', saveAi);
+  $('ai-off').addEventListener('click', dropAi);
+  chrome.storage.local.get('gwAi').then((r) => { ai = (r && r.gwAi) || {}; $('ai-provider').value = ai.on ? ai.provider : ''; showAi(); });
+
   $('ver').textContent = 'v' + chrome.runtime.getManifest().version;
   $('add-group').addEventListener('click', () => addGroup());
   $('add-class').addEventListener('click', () => addClass());
